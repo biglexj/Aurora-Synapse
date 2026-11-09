@@ -292,6 +292,26 @@ pub(crate) fn app_catalog() -> Vec<AppTarget> {
             package_name: None,
         },
         AppTarget {
+            id: "davinci-exportador".into(),
+            name: "DaVinci Exportador".into(),
+            category: "Multimedia".into(),
+            description: "Tus títulos de Fusion, listos para instalar.".into(),
+            icon_path: "/assets/icons/davinci-exportador/icon.webp".into(),
+            icon_emoji: Some("📦".into()),
+            accent_color: "#00c9b9".into(),
+            uri_scheme: "davinciexport://".into(),
+            web_url: Some("https://github.com/biglexj/DaVinci-Exportador".into()),
+            port: 0,
+            supported_domains: vec![
+                ".drfx".into(),
+                ".setting".into(),
+            ],
+            is_web_app: false,
+            status: "EXPERIMENTAL".into(),
+            platforms: vec!["windows".into()],
+            package_name: None,
+        },
+        AppTarget {
             id: "mouzi".into(),
             name: "MouziFlow".into(),
             category: "Utilidades".into(),
@@ -714,6 +734,21 @@ pub(crate) fn classify_intent_impl(input: &str) -> ClassificationResult {
             recommended_app_id: "lyraflow".into(),
             reason: "Nota de voz para transcripción y subtitulación con IA".into(),
             detected_type: "voice_note".into(),
+        };
+    }
+    // DaVinci Resolve & Fusion Templates
+    if trimmed.ends_with(".drfx") || trimmed.ends_with(".setting") {
+        return ClassificationResult {
+            recommended_app_id: "davinci-exportador".into(),
+            reason: "Plantilla o macro de Fusion para DaVinci Resolve".into(),
+            detected_type: "fusion_template".into(),
+        };
+    }
+    if trimmed.ends_with(".drp") {
+        return ClassificationResult {
+            recommended_app_id: "davinciflow".into(),
+            reason: "Proyecto de DaVinci Resolve".into(),
+            detected_type: "resolve_project".into(),
         };
     }
 

@@ -20,6 +20,7 @@ $targetPublicDir = Join-Path $projectRoot 'public\assets\icons'
 $targetAssetsDir = Join-Path $projectRoot 'assets\icons'
 
 $mappings = @{
+    "DaVinci-Exportador" = "davinci-exportador"
     "DaVinciFlow"      = "davinci-flow"
     "Ely-Tesia"        = "ely-tesia"
     "ElyIntelligence"  = "ely-intelligence"

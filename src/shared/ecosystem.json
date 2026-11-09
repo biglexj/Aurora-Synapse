@@ -1,7 +1,7 @@
 {
   "$schema": "./ecosystem.schema.json",
   "version": "1.0.0",
-  "updatedAt": "2026-11-09T11:04:56.6717862-05:00",
+  "updatedAt": "2026-11-09T12:00:54.4656537-05:00",
   "branding": {
     "defaultTone": "#00C9B9",
     "name": "Ecosistema biglexj"
@@ -103,8 +103,8 @@
       "category": "Edición",
       "status": "Experimental",
       "version": "0.2.0",
-      "publishedVersion": null,
-      "isPublished": false,
+      "publishedVersion": "0.2.0",
+      "isPublished": true,
       "tone": "#00C9B9",
       "description": "Tus títulos de Fusion, listos para instalar.",
       "icon": "icons/davinci-exportador/icon.webp",
