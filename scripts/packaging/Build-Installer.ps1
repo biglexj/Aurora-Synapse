@@ -178,7 +178,7 @@ function Assert-PackagingInvariants {
 
 # --- 1. Build de la app ------------------------------------------------------
 if (-not $SkipAppBuild) {
-    Write-Step 'Compilando Aurora Synapse con Tauri (--no-bundle)'
+    Write-Step 'Compilando Synapse con Tauri (--no-bundle)'
     Push-Location $root
     try {
         & bun run tauri build --no-bundle

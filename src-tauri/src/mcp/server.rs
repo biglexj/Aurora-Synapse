@@ -221,7 +221,7 @@ async fn handle_connection(state: Arc<McpState>, mut socket: TcpStream) -> std::
     if path == "/mcp/status" || path == "/status" {
         let body = json!({
             "status": "online",
-            "app": "Aurora Synapse",
+            "app": "Synapse",
             "component": "mcp-bridge",
             "protocol": protocol::PROTOCOL_VERSION,
             "transport": "streamable-http",
@@ -480,7 +480,7 @@ pub async fn handle_request(
                 "serverInfo": {
                     "name": "aurora-synapse",
                     "version": env!("CARGO_PKG_VERSION"),
-                    "title": "Aurora Synapse — Puente MCP del ecosistema"
+                    "title": "Synapse — Puente MCP del ecosistema"
                 },
                 // Este texto lo inyecta el consumidor en el prompt del agente,
                 // así que describe lo que el puente SÍ puede hacer y dónde están

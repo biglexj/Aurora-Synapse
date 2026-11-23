@@ -12,8 +12,24 @@ import {
 } from "./features/mcp/appConnections";
 import { UpdateModalDialog } from "./features/updater/UpdateModalDialog";
 import { Toast } from "./features/updater/Toast";
-import { checkAppUpdates, APP_CURRENT_VERSION } from "./features/updater/updaterService";
+import { checkAppUpdates } from "./features/updater/updaterService";
 import { UpdateCheckResult } from "./features/updater/types";
+import { AboutView } from "./features/about/AboutView";
+import { ModalDialog } from "./shared/ModalDialog";
+import {
+  THEME_FAMILIES,
+  ThemeFamily,
+  ThemeMode,
+  EffectiveMode,
+  applyThemeToDocument,
+  getSystemMode,
+  loadThemeFamily,
+  loadThemeMode,
+  parseThemeFamily,
+  parseThemeMode,
+  saveThemeFamily,
+  saveThemeMode,
+} from "./shared/theme";
 
 interface AppTarget {
   id: string;
@@ -67,11 +83,10 @@ export default function App() {
   const [failedIcons, setFailedIcons] = useState<Record<string, boolean>>({});
 
   // Mobile & Theme State
-  type ThemeMode = "system" | "dark" | "light";
   const [isMobile, setIsMobile] = useState<boolean>(false);
-  const [theme, setTheme] = useState<ThemeMode>(() => {
-    return (localStorage.getItem("synapse_theme") as ThemeMode) || "system";
-  });
+  const [themeFamily, setThemeFamily] = useState<ThemeFamily>(() => loadThemeFamily());
+  const [theme, setTheme] = useState<ThemeMode>(() => loadThemeMode());
+  const [systemMode, setSystemMode] = useState<EffectiveMode>(() => getSystemMode());
   const [androidBgResident, setAndroidBgResident] = useState<boolean>(true);
   const [androidAutoBoot, setAndroidAutoBoot] = useState<boolean>(false);
 
@@ -85,7 +100,12 @@ export default function App() {
 
   // Panel de estado del puente MCP
   const [isMcpOpen, setIsMcpOpen] = useState<boolean>(false);
-  const [settingsTab, setSettingsTab] = useState<"connections" | "general">("connections");
+  const [settingsTab, setSettingsTab] = useState<"connections" | "appearance" | "general" | "about">("connections");
+
+  const openSettingsAt = (tab: "connections" | "appearance" | "general" | "about") => {
+    setSettingsTab(tab);
+    setIsSettingsOpen(true);
+  };
 
   // Conexión en vivo de las apps del catálogo con el puente MCP
   const [appConnections, setAppConnections] = useState<Record<string, AppConnection>>({});
@@ -156,7 +176,7 @@ export default function App() {
         setPendingUpdate(res);
         setShowUpdateModal(true);
       } else {
-        setToastMessage("¡Estás en la última versión de Aurora Synapse!");
+        setToastMessage("¡Estás en la última versión de Synapse!");
         setToastType("success");
       }
     } catch {
@@ -168,27 +188,30 @@ export default function App() {
   };
 
   useEffect(() => {
-    const applyTheme = () => {
-      let effectiveTheme: "dark" | "light" = "dark";
-      if (theme === "system") {
-        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        effectiveTheme = prefersDark ? "dark" : "light";
-      } else {
-        effectiveTheme = theme;
+    applyThemeToDocument(themeFamily, theme);
+    saveThemeFamily(themeFamily);
+    saveThemeMode(theme);
+
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleMediaChange = () => {
+      setSystemMode(getSystemMode());
+      applyThemeToDocument(themeFamily, theme);
+    };
+    const handleStorageChange = (event: StorageEvent) => {
+      if (event.key === "synapse_theme_family") {
+        setThemeFamily(parseThemeFamily(event.newValue));
+      } else if (event.key === "synapse_theme") {
+        setTheme(parseThemeMode(event.newValue));
       }
-      document.documentElement.setAttribute("data-theme", effectiveTheme);
-      localStorage.setItem("synapse_theme", theme);
     };
 
-    applyTheme();
-
-    if (theme === "system") {
-      const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-      const handler = () => applyTheme();
-      mediaQuery.addEventListener("change", handler);
-      return () => mediaQuery.removeEventListener("change", handler);
-    }
-  }, [theme]);
+    mediaQuery.addEventListener("change", handleMediaChange);
+    window.addEventListener("storage", handleStorageChange);
+    return () => {
+      mediaQuery.removeEventListener("change", handleMediaChange);
+      window.removeEventListener("storage", handleStorageChange);
+    };
+  }, [themeFamily, theme]);
 
   useEffect(() => {
     loadInitialData();
@@ -321,7 +344,7 @@ export default function App() {
     setStatusMessage({
       text: devId === "local_pc" && isMobile
         ? `Enviando a ${targetApp?.name} en la PC (${pcIp})...`
-        : `Despachando a través de Aurora Synapse...`,
+        : `Despachando con Synapse...`,
       type: "info",
     });
 
@@ -469,7 +492,7 @@ export default function App() {
           <div className="brand-logo">
             <img
               src="/assets/branding/icons/icon.webp"
-              alt="Aurora Synapse"
+              alt="Synapse"
               className="brand-logo-img"
               onError={(e) => {
                 const target = e.currentTarget;
@@ -485,26 +508,26 @@ export default function App() {
             />
           </div>
           <div>
-            <span className="launchpad-tag">LAUNCHPAD & ROUTER</span>
-            <h1 className="brand-title">TODAS LAS APLICACIONES</h1>
-            <p className="brand-subtitle">Orquestador Universal del Ecosistema Aurora</p>
+            <span className="launchpad-tag">ORQUESTADOR DEL ECOSISTEMA</span>
+            <h1 className="brand-title">Synapse</h1>
+            <p className="brand-subtitle">Tus dispositivos y aplicaciones, conectados.</p>
           </div>
         </div>
 
         <div className="header-actions">
           {pendingUpdate && (
             <button
+              type="button"
               className="header-update-badge"
-              title="Nueva versión disponible"
               onClick={() => setShowUpdateModal(true)}
             >
-              🚀 v{pendingUpdate.latest_version} disponible
+              v{pendingUpdate.latest_version} disponible
             </button>
           )}
 
           <button
+            type="button"
             className="mcp-trigger-btn"
-            title="Estado del puente MCP"
             aria-label="Estado del puente MCP"
             onClick={() => setIsMcpOpen(true)}
           >
@@ -513,14 +536,26 @@ export default function App() {
           </button>
 
           <button
+            type="button"
+            className="about-trigger-btn"
+            aria-label="Acerca de Synapse"
+            onClick={() => openSettingsAt("about")}
+          >
+            <span aria-hidden="true">ℹ️</span>
+          </button>
+
+          <button
+            type="button"
             className="settings-trigger-btn"
-            title="Configuración de Aurora Synapse"
+            aria-label="Ajustes de Synapse"
             onClick={() => setIsSettingsOpen(true)}
           >
-            ⚙️
+            <span aria-hidden="true">⚙️</span>
           </button>
         </div>
       </header>
+
+      <main className="synapse-main">
 
       {/* Target Device Switcher + Smart Input & Dispatch Area (una sola fila) */}
       <section className="dispatch-card">
@@ -537,6 +572,7 @@ export default function App() {
               }}
             />
             <button
+              type="button"
               className="dispatch-btn"
               disabled={!inputText.trim() || isDispatching}
               onClick={() => handleDispatch()}
@@ -549,11 +585,13 @@ export default function App() {
             <span className="sr-only">Dispositivo Destino:</span>
             {devices.map((dev) => (
               <button
+                type="button"
                 key={dev.id}
+                aria-pressed={selectedDevice === dev.id}
                 className={`device-pill ${selectedDevice === dev.id ? "active" : ""}`}
                 onClick={() => handleDeviceChange(dev.id)}
               >
-                <span>{dev.device_type === "mobile" ? "📱" : "💻"}</span>
+                <span aria-hidden="true">{dev.device_type === "mobile" ? "📱" : "💻"}</span>
                 <span>{dev.name}</span>
               </button>
             ))}
@@ -562,17 +600,22 @@ export default function App() {
 
         {/* Dynamic Recommendation Banner */}
         {classification && recommendedApp && (
-          <div className="recommendation-banner" style={{ borderColor: recommendedApp.accent_color }}>
+          <div className="recommendation-banner" style={{ borderLeftColor: recommendedApp.accent_color }}>
             <div className="rec-info">
-              <span className="rec-badge" style={{ backgroundColor: recommendedApp.accent_color }}>
+              <span className="rec-badge">
+                <span
+                  className="rec-dot"
+                  aria-hidden="true"
+                  style={{ backgroundColor: recommendedApp.accent_color }}
+                />
                 {recommendedApp.name}
               </span>
               <span className="rec-reason">{classification.reason}</span>
             </div>
             <button
+              type="button"
               className="rec-action-btn"
               onClick={() => handleDispatch(recommendedApp.id)}
-              style={{ backgroundColor: recommendedApp.accent_color }}
             >
               Enviar a {recommendedApp.name}
             </button>
@@ -581,10 +624,12 @@ export default function App() {
 
         {/* Status Toast */}
         {statusMessage && (
-          <div className={`status-toast ${statusMessage.type}`}>
-            {statusMessage.type === "success" && "✅ "}
-            {statusMessage.type === "error" && "❌ "}
-            {statusMessage.type === "info" && "ℹ️ "}
+          <div className={`status-toast ${statusMessage.type}`} role="status" aria-live="polite">
+            <span aria-hidden="true">
+              {statusMessage.type === "success" && "✅ "}
+              {statusMessage.type === "error" && "❌ "}
+              {statusMessage.type === "info" && "ℹ️ "}
+            </span>
             {statusMessage.text}
           </div>
         )}
@@ -748,6 +793,7 @@ export default function App() {
           </div>
         )}
       </section>
+      </main>
 
       {/* Panel de estado del MCP */}
       <McpStatusPanel
@@ -757,207 +803,281 @@ export default function App() {
       />
 
       {/* Settings Modal */}
-      {isSettingsOpen && (
-        <div className={`modal-backdrop settings-backdrop ${isMobile ? "settings-mobile" : ""}`} onClick={() => setIsSettingsOpen(false)}>
-          <div className="modal-content settings-modal" role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <div className="modal-header-title">
-                <span className="modal-icon" aria-hidden="true">⚙️</span>
-                <h2 id="settings-title">{isMobile ? "Ajustes" : "Configuración de Aurora Synapse"}</h2>
-              </div>
-              <button className="modal-close-btn" aria-label="Cerrar ajustes" onClick={() => setIsSettingsOpen(false)}>
-                ✕
+      <ModalDialog
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        labelledBy="settings-title"
+        className={`settings-modal-shell ${isMobile ? "native-modal-mobile" : ""}`}
+      >
+        <div className={`modal-content settings-modal ${isMobile ? "settings-mobile-content" : ""}`}>
+          <div className="modal-header">
+            <div className="modal-header-title">
+              <span className="modal-icon" aria-hidden="true">⚙️</span>
+              <h2 id="settings-title">{isMobile ? "Ajustes" : "Ajustes de Synapse"}</h2>
+            </div>
+            <button
+              type="button"
+              className="modal-close-btn"
+              aria-label="Cerrar ajustes"
+              onClick={() => setIsSettingsOpen(false)}
+            >
+              ✕
+            </button>
+          </div>
+
+          <nav className="settings-tabs" aria-label="Secciones de ajustes">
+            {(
+              [
+                ["connections", "Conexiones"],
+                ["appearance", "Apariencia"],
+                ["general", "General"],
+                ["about", "Acerca de"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={settingsTab === id}
+                className={settingsTab === id ? "active" : ""}
+                onClick={() => setSettingsTab(id)}
+              >
+                {label}
               </button>
-            </div>
+            ))}
+          </nav>
 
-            <nav className="settings-tabs" aria-label="Secciones de ajustes">
-              {([['connections', 'Conexiones'], ['general', 'General']] as const).map(([id, label]) =>
-                <button key={id} type="button" aria-pressed={settingsTab === id} className={settingsTab === id ? "active" : ""} onClick={() => setSettingsTab(id)}>{label}</button>
-              )}
-            </nav>
-            <div className={`modal-body settings-body settings-tab-${settingsTab}`}>
-              {settingsTab === "connections" && <>
-              <GalleryConnectionSettings isMobile={isMobile} />
-              <div className="setting-lan-box">
-                <PcQrConnection isMobile={isMobile} onConnected={handlePcIpChange}>
-                <div className="setting-info">
-                  <span className="setting-title">💻 Dirección IP de la PC (LAN)</span>
-                  <span className="setting-desc">
-                    Permite enviar descargas desde el teléfono hacia Gallery-DL y Luna Fetch ejecutándose en la PC ({pcIp}:49295 / 18274).
-                  </span>
-                </div>
-                <div className="lan-ip-control-row">
-                  <input
-                    type="text"
-                    className="lan-ip-input"
-                    value={pcIp}
-                    placeholder="192.168.1.121"
-                    onChange={(e) => handlePcIpChange(e.target.value)}
-                  />
-                  <button
-                    className={`lan-ping-btn ${pingStatus}`}
-                    disabled={pingStatus === "testing"}
-                    onClick={testPcConnection}
-                  >
-                    {pingStatus === "testing"
-                      ? "⏳ Conectando..."
-                      : pingStatus === "ok"
-                      ? "✅ Conectado"
-                      : pingStatus === "fail"
-                      ? "❌ Sin conexión"
-                      : "🔍 Probar Conexión"}
-                  </button>
-                </div>
-                </PcQrConnection>
-              </div>
-              </>}
-              {settingsTab === "general" && <section className="settings-general" aria-label="Preferencias del dispositivo">
-              {/* Theme Preference */}
-              <div className="setting-row">
-                <div className="setting-info">
-                  <span className="setting-title">Tema de la Interfaz</span>
-                  <span className="setting-desc">Apariencia en modo automático, oscuro o claro.</span>
-                </div>
-                <div className="theme-toggle-chips">
-                  <button
-                    className={`theme-chip-icon ${theme === "system" ? "active" : ""}`}
-                    title="Automático (Sigue el tema del sistema / dispositivo)"
-                    onClick={() => setTheme("system")}
-                  >
-                    💻
-                  </button>
-                  <button
-                    className={`theme-chip-icon ${theme === "dark" ? "active" : ""}`}
-                    title="Modo Oscuro"
-                    onClick={() => setTheme("dark")}
-                  >
-                    🌙
-                  </button>
-                  <button
-                    className={`theme-chip-icon ${theme === "light" ? "active" : ""}`}
-                    title="Modo Claro"
-                    onClick={() => setTheme("light")}
-                  >
-                    ☀️
-                  </button>
-                </div>
-              </div>
-
-              {!isMobile ? (
-                <>
-                  <div className="setting-row">
+          <div className={`modal-body settings-body settings-tab-${settingsTab}`}>
+            {settingsTab === "connections" && (
+              <>
+                <GalleryConnectionSettings isMobile={isMobile} />
+                <div className="setting-lan-box">
+                  <PcQrConnection isMobile={isMobile} onConnected={handlePcIpChange}>
                     <div className="setting-info">
-                      <span className="setting-title">Iniciar con Windows (Auto-Run)</span>
-                      <span className="setting-desc">Ejecuta Aurora Synapse automáticamente al iniciar el sistema operativo.</span>
+                      <span className="setting-title">💻 Dirección IP de la PC (LAN)</span>
+                      <span className="setting-desc">
+                        Permite enviar descargas desde el teléfono hacia Gallery-DL y Luna Fetch ejecutándose en la PC ({pcIp}:49295 / 18274).
+                      </span>
                     </div>
-                    <label className="toggle-switch">
+                    <div className="lan-ip-control-row">
                       <input
-                        type="checkbox"
-                        checked={settings.autostart}
-                        onChange={handleToggleAutostart}
+                        type="text"
+                        className="lan-ip-input"
+                        value={pcIp}
+                        aria-label="Dirección IP de la PC"
+                        placeholder="192.168.1.121"
+                        onChange={(e) => handlePcIpChange(e.target.value)}
                       />
-                      <span className="toggle-slider"></span>
-                    </label>
-                  </div>
-
-                  <div className="setting-row">
-                    <div className="setting-info">
-                      <span className="setting-title">Minimizar a la Bandeja al Cerrar (X)</span>
-                      <span className="setting-desc">Mantiene el proceso en segundo plano en el System Tray para responder al enrutamiento.</span>
+                      <button
+                        type="button"
+                        className={`lan-ping-btn ${pingStatus}`}
+                        disabled={pingStatus === "testing"}
+                        onClick={testPcConnection}
+                      >
+                        {pingStatus === "testing"
+                          ? "⏳ Conectando..."
+                          : pingStatus === "ok"
+                          ? "✅ Conectado"
+                          : pingStatus === "fail"
+                          ? "❌ Sin conexión"
+                          : "Probar conexión"}
+                      </button>
                     </div>
-                    <label className="toggle-switch">
-                      <input
-                        type="checkbox"
-                        checked={settings.minimize_to_tray}
-                        onChange={handleToggleMinimizeToTray}
-                      />
-                      <span className="toggle-slider"></span>
-                    </label>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div className="setting-row">
-                    <div className="setting-info">
-                      <span className="setting-title">Mantenerse en Segundo Plano (Servicio Android)</span>
-                      <span className="setting-desc">Mantiene activo el listener de enrutamiento y recepción en Android.</span>
-                    </div>
-                    <label className="toggle-switch">
-                      <input
-                        type="checkbox"
-                        checked={androidBgResident}
-                        onChange={() => setAndroidBgResident(!androidBgResident)}
-                      />
-                      <span className="toggle-slider"></span>
-                    </label>
-                  </div>
-
-                  <div className="setting-row">
-                    <div className="setting-info">
-                      <span className="setting-title">Auto-inicio con el Dispositivo (Boot)</span>
-                      <span className="setting-desc">Inicia el enrutador de Synapse al encender tu teléfono.</span>
-                    </div>
-                    <label className="toggle-switch">
-                      <input
-                        type="checkbox"
-                        checked={androidAutoBoot}
-                        onChange={() => setAndroidAutoBoot(!androidAutoBoot)}
-                      />
-                      <span className="toggle-slider"></span>
-                    </label>
-                  </div>
-                </>
-              )}
-
-              <div className="setting-row">
-                <div className="setting-info">
-                  <span className="setting-title">Red local</span>
-                  <span className="setting-desc">Conecta tus dispositivos cuando comparten la misma red.</span>
+                  </PcQrConnection>
                 </div>
-                <span className="network-label">LAN</span>
-              </div>
+              </>
+            )}
 
-              </section>}
-
-              {settingsTab === "general" && <div className="about-section">
-                <h3>Acerca de Aurora Synapse</h3>
-                <p className="about-text">
-                  Orquestador Universal del Ecosistema <strong>Aurora</strong>. Creado por <strong>Biglex J</strong> bajo licencia GNU GPL v2.0 (2026).
-                </p>
-                <div className="about-links">
-                  <a href="https://www.biglexj.com/donaciones" target="_blank" rel="noreferrer" className="about-link donation">
-                    💖 Apoyar Proyecto
-                  </a>
-                  <a href="https://buymeacoffee.com/biglexj" target="_blank" rel="noreferrer" className="about-link coffee">
-                    ☕ Buy Me a Coffee
-                  </a>
-                  <a href="https://github.com/biglexj" target="_blank" rel="noreferrer" className="about-link github">
-                    🐙 GitHub Oficial
-                  </a>
-                </div>
-
-                <div className="check-update-trigger">
-                  <div>
-                    <span style={{ fontSize: "12px", fontWeight: 600, color: "#94a3b8", display: "block" }}>
-                      Versión Actual: v{APP_CURRENT_VERSION}
-                    </span>
-                    <span style={{ fontSize: "11px", color: "#64748b" }}>
-                      Canal oficial GitHub Releases
+            {settingsTab === "appearance" && (
+              <section className="settings-appearance" aria-label="Apariencia de Synapse">
+                <div className="appearance-block">
+                  <div className="appearance-block-header">
+                    <span className="setting-title">Tema</span>
+                    <span className="setting-desc">
+                      Elige entre el tema común del ecosistema o la paleta clásica de Synapse.
                     </span>
                   </div>
-                  <button
-                    className="check-update-btn"
-                    disabled={isCheckingUpdates}
-                    onClick={handleManualUpdateCheck}
-                  >
-                    {isCheckingUpdates ? "Buscando..." : "Buscar actualizaciones"}
-                  </button>
+                  <div className="theme-family-grid" role="group" aria-label="Tema">
+                    {THEME_FAMILIES.map((option) => {
+                      const effective = theme === "system" ? systemMode : theme;
+                      const preview = option.swatches[effective];
+                      const isSelected = themeFamily === option.id;
+                      return (
+                        <button
+                          key={option.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          className={`theme-family-card ${isSelected ? "active" : ""}`}
+                          onClick={() => setThemeFamily(option.id)}
+                        >
+                          <div className="theme-swatch-row" aria-hidden="true">
+                            <span
+                              className="theme-swatch"
+                              style={{ backgroundColor: preview.background }}
+                            />
+                            <span
+                              className="theme-swatch"
+                              style={{ backgroundColor: preview.surface }}
+                            />
+                            <span
+                              className="theme-swatch"
+                              style={{ backgroundColor: preview.accent }}
+                            />
+                          </div>
+                          <div className="theme-family-meta">
+                            <div className="theme-family-title-row">
+                              <span className="theme-family-name">{option.name}</span>
+                              {option.id === "aurora" && (
+                                <span className="theme-accent-tag">{option.accentName}</span>
+                              )}
+                            </div>
+                            <span className="theme-family-desc">{option.description}</span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>}
-            </div>
+
+                <div className="setting-row appearance-mode-row">
+                  <div className="setting-info">
+                    <span className="setting-title">Modo</span>
+                    <span className="setting-desc">
+                      Sigue la apariencia del sistema o fija claro u oscuro.
+                    </span>
+                  </div>
+                  <div className="mode-selector" role="group" aria-label="Modo de color">
+                    <button
+                      type="button"
+                      aria-pressed={theme === "system"}
+                      className={`mode-option-btn ${theme === "system" ? "active" : ""}`}
+                      onClick={() => setTheme("system")}
+                    >
+                      Sistema ({systemMode === "dark" ? "Oscuro" : "Claro"})
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={theme === "dark"}
+                      className={`mode-option-btn ${theme === "dark" ? "active" : ""}`}
+                      onClick={() => setTheme("dark")}
+                    >
+                      Oscuro
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={theme === "light"}
+                      className={`mode-option-btn ${theme === "light" ? "active" : ""}`}
+                      onClick={() => setTheme("light")}
+                    >
+                      Claro
+                    </button>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {settingsTab === "general" && (
+              <section className="settings-general" aria-label="Preferencias del dispositivo">
+                {!isMobile ? (
+                  <>
+                    <label className="setting-row">
+                      <div className="setting-info">
+                        <span className="setting-title">Iniciar con Windows</span>
+                        <span className="setting-desc">
+                          Abre Synapse automáticamente al iniciar el sistema operativo.
+                        </span>
+                      </div>
+                      <span className="toggle-switch">
+                        <input
+                          type="checkbox"
+                          checked={settings.autostart}
+                          onChange={handleToggleAutostart}
+                        />
+                        <span className="toggle-slider" aria-hidden="true"></span>
+                      </span>
+                    </label>
+
+                    <label className="setting-row">
+                      <div className="setting-info">
+                        <span className="setting-title">Minimizar a la bandeja al cerrar</span>
+                        <span className="setting-desc">
+                          Mantiene Synapse activo en segundo plano para responder al enrutamiento.
+                        </span>
+                      </div>
+                      <span className="toggle-switch">
+                        <input
+                          type="checkbox"
+                          checked={settings.minimize_to_tray}
+                          onChange={handleToggleMinimizeToTray}
+                        />
+                        <span className="toggle-slider" aria-hidden="true"></span>
+                      </span>
+                    </label>
+                  </>
+                ) : (
+                  <>
+                    <label className="setting-row">
+                      <div className="setting-info">
+                        <span className="setting-title">Mantener en segundo plano</span>
+                        <span className="setting-desc">
+                          Mantiene activo el servicio de recepción y enrutamiento en Android.
+                        </span>
+                      </div>
+                      <span className="toggle-switch">
+                        <input
+                          type="checkbox"
+                          checked={androidBgResident}
+                          onChange={() => setAndroidBgResident(!androidBgResident)}
+                        />
+                        <span className="toggle-slider" aria-hidden="true"></span>
+                      </span>
+                    </label>
+
+                    <label className="setting-row">
+                      <div className="setting-info">
+                        <span className="setting-title">Iniciar con el dispositivo</span>
+                        <span className="setting-desc">
+                          Abre Synapse automáticamente al encender tu teléfono.
+                        </span>
+                      </div>
+                      <span className="toggle-switch">
+                        <input
+                          type="checkbox"
+                          checked={androidAutoBoot}
+                          onChange={() => setAndroidAutoBoot(!androidAutoBoot)}
+                        />
+                        <span className="toggle-slider" aria-hidden="true"></span>
+                      </span>
+                    </label>
+                  </>
+                )}
+
+                <div className="setting-row setting-row-static">
+                  <div className="setting-info">
+                    <span className="setting-title">Red local</span>
+                    <span className="setting-desc">
+                      Conecta tus dispositivos cuando comparten la misma red.
+                    </span>
+                  </div>
+                  <span className="network-label">LAN</span>
+                </div>
+              </section>
+            )}
+
+            {settingsTab === "about" && (
+              <AboutView
+                isCheckingUpdates={isCheckingUpdates}
+                hasPendingUpdate={Boolean(pendingUpdate)}
+                latestVersion={pendingUpdate?.latest_version}
+                onCheckUpdates={handleManualUpdateCheck}
+                onOpenPendingUpdate={() => {
+                  setIsSettingsOpen(false);
+                  setShowUpdateModal(true);
+                }}
+              />
+            )}
           </div>
         </div>
-      )}
+      </ModalDialog>
 
       {/* Toast Flotante Centrado Superior (Core-Docs Req #2 & #7) */}
       {toastMessage && (

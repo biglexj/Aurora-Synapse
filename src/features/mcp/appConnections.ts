@@ -82,5 +82,5 @@ export function describeConnection(connection: AppConnection): string {
     const tools = connection.toolCount === 1 ? "1 herramienta" : `${connection.toolCount} herramientas`;
     return `Conectada ahora mismo. El puente MCP publica ${tools} para esta aplicación.`;
   }
-  return "Conectada ahora mismo con Aurora Synapse. El puente todavía no publica herramientas MCP para esta aplicación.";
+  return "Conectada ahora mismo con Synapse. El puente todavía no publica herramientas MCP para esta aplicación.";
 }

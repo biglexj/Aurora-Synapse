@@ -1,4 +1,4 @@
-# Arquitectura local de Aurora Synapse
+# Arquitectura local de Synapse
 
 Alcance: describe **la implementación de este repositorio**. El diseño del protocolo, los contratos de payload, el registro de puertos y las reglas de versión viven en Core y se enlazan desde aquí; no se replican.
 
@@ -8,7 +8,7 @@ Alcance: describe **la implementación de este repositorio**. El diseño del pro
 
 ## Identidad
 
-**Aurora Synapse** es el orquestador global y el puente universal multiplataforma del ecosistema **biglexj**. Recibe contenido desde el *Share Sheet* de Android, la barra de despacho de escritorio, enlaces y archivos, y lo enruta de forma determinista hacia las aplicaciones satélite (Gallery-DL GUI, Luna Fetch, Prisma, Ely-Tesia, WinTTS, LyraFlow, Super Galería).
+**Synapse** (antes *Aurora Synapse*) es el orquestador global y el puente universal multiplataforma del ecosistema **biglexj**. Recibe contenido desde el *Share Sheet* de Android, la barra de despacho de escritorio, enlaces y archivos, y lo enruta de forma determinista hacia las aplicaciones satélite (Gallery-DL GUI, Luna Fetch, Prisma, Ely-Tesia, WinTTS, LyraFlow, Super Galería).
 
 ## Stack
 
@@ -16,14 +16,16 @@ Alcance: describe **la implementación de este repositorio**. El diseño del pro
 |---|---|
 | Contenedor | Tauri v2 + Rust (`src-tauri/`) |
 | Interfaz | React 19 + TypeScript + Vite, empaquetado con Bun |
-| Estilos | CSS propio (`src/App.css`) con paleta tonal, micro-animaciones y contenedores elevados, dentro del [sistema de diseño de Core](../../Docs/global/design/design_system.md) |
+| Estilos y temas | CSS propio (`src/App.css`) y gestor centralizado (`src/shared/theme.ts`) con los temas **Aurora** (predeterminado, paleta `biglex-app-base.json` `1.0.0`) y **Clásico** (paleta previa), dentro del [sistema de diseño de Core](../../Docs/global/design/design_system.md) |
 | Puente MCP | Módulo Rust propio (`src-tauri/src/mcp/`) con transporte HTTP loopback y stdio |
 
 ## Mapa del repositorio
 
 | Ruta | Contenido |
 |---|---|
-| `src/App.tsx`, `src/App.css` | Interfaz principal: catálogo de aplicaciones, panel de conexiones y rejilla adaptativa. |
+| `src/App.tsx`, `src/App.css` | Interfaz principal: catálogo de aplicaciones, panel de conexiones, ajustes de apariencia y rejilla adaptativa. |
+| `src/shared/theme.ts`, `src/shared/ModalDialog.tsx` | Gestión centralizada de temas (Aurora/Clásico y modo Sistema/Oscuro/Claro) y diálogo modal nativo accesible. |
+| `src/features/about/` | Vista «Acerca de» conforme a la base de soporte oficial de Core. |
 | `src/features/mcp/` | Panel de estado del puente MCP y cliente de la interfaz. |
 | `src/features/gallery/` | Ajustes de conexión y emparejamiento por QR con Super Galería. |
 | `src/features/updater/` | Servicio de actualización y diálogo de actualización. |

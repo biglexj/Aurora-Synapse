@@ -1,7 +1,7 @@
 [package]
 name = "aurora-synapse"
 version = "1.0.1"
-description = "Aurora Synapse - Orquestador y Puente Universal Multiplataforma"
+description = "Synapse - Orquestador y Puente Universal Multiplataforma"
 authors = ["biglexj"]
 edition = "2021"
 

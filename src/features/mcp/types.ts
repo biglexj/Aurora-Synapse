@@ -132,7 +132,7 @@ export const MCP_APP_IDS = {
 
 /** Etiquetas legibles para los identificadores de aplicación conocidos. */
 export const MCP_APP_LABELS: Record<string, string> = {
-  [MCP_APP_IDS.auroraSynapse]: "Aurora Synapse",
+  [MCP_APP_IDS.auroraSynapse]: "Synapse",
   [MCP_APP_IDS.superGallery]: "Super Galería",
   [MCP_APP_IDS.lunaFetch]: "Luna Fetch",
   [MCP_APP_IDS.prisma]: "Prisma",

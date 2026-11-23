@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { ModalDialog } from "../../shared/ModalDialog";
 import { describeAgentState, fetchMcpStatus, groupToolsByApp } from "./mcpService";
 import {
   McpAppAvailability,
@@ -125,30 +126,26 @@ export function McpStatusPanelBody({
   };
 
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div
-        className={`modal-content mcp-panel ${isMobile ? "mcp-panel-mobile" : ""}`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-header">
-          <div className="modal-header-title">
-            <span className="modal-icon">🔌</span>
-            <h2>Estado del MCP</h2>
-          </div>
-          <div className="mcp-header-actions">
-            <button
-              className="mcp-refresh-btn"
-              onClick={onRefresh}
-              disabled={isRefreshing}
-              title="Volver a consultar el puente MCP"
-            >
-              {isRefreshing ? "Actualizando…" : "Actualizar"}
-            </button>
-            <button className="modal-close-btn" onClick={onClose} aria-label="Cerrar">
-              ✕
-            </button>
-          </div>
+    <div className={`modal-content mcp-panel ${isMobile ? "mcp-panel-mobile" : ""}`}>
+      <div className="modal-header">
+        <div className="modal-header-title">
+          <span className="modal-icon" aria-hidden="true">🔌</span>
+          <h2 id="mcp-status-title">Estado del MCP</h2>
         </div>
+        <div className="mcp-header-actions">
+          <button
+            type="button"
+            className="mcp-refresh-btn"
+            onClick={onRefresh}
+            disabled={isRefreshing}
+          >
+            {isRefreshing ? "Actualizando…" : "Actualizar"}
+          </button>
+          <button type="button" className="modal-close-btn" onClick={onClose} aria-label="Cerrar estado del MCP">
+            ✕
+          </button>
+        </div>
+      </div>
 
         <div className="modal-body">
           <p className="mcp-intro">
@@ -253,7 +250,6 @@ export function McpStatusPanelBody({
             )}
           </section>
         </div>
-      </div>
     </div>
   );
 }
@@ -282,12 +278,19 @@ export function McpStatusPanel({ isOpen, isMobile, onClose }: McpStatusPanelProp
   if (!isOpen) return null;
 
   return (
-    <McpStatusPanelBody
-      view={view}
-      isMobile={isMobile}
-      isRefreshing={isRefreshing}
-      onRefresh={() => void refresh()}
+    <ModalDialog
+      isOpen={isOpen}
       onClose={onClose}
-    />
+      labelledBy="mcp-status-title"
+      className={isMobile ? "native-modal-mobile" : ""}
+    >
+      <McpStatusPanelBody
+        view={view}
+        isMobile={isMobile}
+        isRefreshing={isRefreshing}
+        onRefresh={() => void refresh()}
+        onClose={onClose}
+      />
+    </ModalDialog>
   );
 }

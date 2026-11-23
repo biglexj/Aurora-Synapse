@@ -1,4 +1,4 @@
-# Migración local de Aurora Synapse a Inno Setup
+# Migración local de Synapse a Inno Setup
 
 El instalador Windows usa la plantilla compartida con subtítulo propio.
 La identidad Inno es com.biglexj.aurorasynapse.inno y permanece estable.

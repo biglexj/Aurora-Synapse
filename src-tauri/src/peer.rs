@@ -134,6 +134,8 @@ pub fn authorize(header: Option<&str>) -> bool {
 pub enum LanRoute {
     /// Intercambio de la invitación QR por una credencial de teléfono.
     PairClaim,
+    /// Autoriza la biblioteca del teléfono que escanea la invitación del PC.
+    GalleryPair,
     /// Consulta de estado del PC para un teléfono ya vinculado.
     PairedStatus,
     /// Despacho de una orden hacia una app del PC.
@@ -206,6 +208,7 @@ pub fn decide(request: LanRequest) -> LanDecision {
 
     let route = match (method, path) {
         ("POST", "/pair/claim") => LanRoute::PairClaim,
+        ("POST", "/pair/gallery") => LanRoute::GalleryPair,
         ("GET", "/paired/status") => LanRoute::PairedStatus,
         ("POST", "/paired/dispatch") | ("POST", "/synapse") | ("POST", "/dispatch") => LanRoute::Dispatch,
         ("GET", "/status") => LanRoute::Status,
@@ -218,7 +221,7 @@ pub fn decide(request: LanRequest) -> LanDecision {
             status: 404,
             body: json!({"success": false, "error": "Ruta desconocida"}),
         },
-        LanRoute::PairClaim => {
+        LanRoute::PairClaim | LanRoute::GalleryPair => {
             if origin.is_some() {
                 return LanDecision::Reject {
                     status: 403,
@@ -264,6 +267,38 @@ pub const PAIRED_PROTOCOL: &str = "synapse-lan-v1";
 /// despachador falso, sin ejecutar nada del ecosistema.
 pub type DispatchFuture = Pin<Box<dyn Future<Output = Result<String, String>> + Send>>;
 pub type Dispatcher = Arc<dyn Fn(&str, &str) -> DispatchFuture + Send + Sync>;
+type GalleryPairFuture = Pin<Box<dyn Future<Output = Result<Value, String>> + Send>>;
+type GalleryPairer = Arc<dyn Fn(&str, &str) -> GalleryPairFuture + Send + Sync>;
+
+async fn pair_gallery_from_invitation(
+    peer: std::net::IpAddr,
+    payload: Value,
+    pairer: &GalleryPairer,
+) -> Result<Value, String> {
+    let fields = payload.as_object().ok_or("Solicitud inválida")?;
+    if fields.len() != 3 || !fields.keys().all(|key| matches!(key.as_str(), "ticket" | "device_name" | "code")) {
+        return Err("Solicitud de galería inválida".into());
+    }
+    let code = payload["code"].as_str().unwrap_or("");
+    if code.len() != 6 || !code.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("Código de galería inválido".into());
+    }
+    if !crate::mcp::devices::local_address(peer) { return Err("El teléfono debe estar en la red local".into()); }
+    let claimed = claim(payload["ticket"].as_str().unwrap_or(""), payload["device_name"].as_str().unwrap_or(""))?;
+    let token = claimed["token"].as_str().ok_or("No se pudo autorizar el teléfono")?;
+    // El QR solo permite volver al mismo teléfono y al puerto conocido de Super Galería.
+    let address = format!("http://{}", std::net::SocketAddr::new(peer, 49288));
+    match pairer(&address, code).await {
+        Ok(result) if result["paired"] == true => {
+            if !authorize(Some(&format!("Bearer {token}"))) { return Err("La conexión caducó".into()); }
+            Ok(json!({"success": true, "gallery_paired": true, "pc_name": pc_name()}))
+        }
+        result => {
+            if let Ok(mut state) = state().lock() { state.peers.remove(&digest(token)); }
+            Err(result.err().unwrap_or_else(|| "Super Galería no confirmó la autorización".into()))
+        }
+    }
+}
 
 fn reason(status: u16) -> &'static str {
     match status {
@@ -292,7 +327,7 @@ fn header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
 }
 
 fn status_body() -> Value {
-    json!({"status": "online", "app": "Aurora Synapse", "version": env!("CARGO_PKG_VERSION"), "protocol": "synapse-v1", "paired_protocol": PAIRED_PROTOCOL})
+    json!({"status": "online", "app": "Synapse", "version": env!("CARGO_PKG_VERSION"), "protocol": "synapse-v1", "paired_protocol": PAIRED_PROTOCOL, "gallery_qr_pairing": true})
 }
 
 fn paired_status_body() -> Value {
@@ -374,8 +409,17 @@ async fn respond_options(socket: &mut tokio::net::TcpStream) {
 /// reintentos ni rutas alternativas: una orden autorizada produce exactamente
 /// una llamada al despachador y un rechazo no produce ninguna.
 pub async fn serve(listener: tokio::net::TcpListener, dispatch: Dispatcher) {
+    let pairer: GalleryPairer = Arc::new(|address, code| {
+        let (address, code) = (address.to_owned(), code.to_owned());
+        Box::pin(async move { crate::mcp::gallery::pair(&address, &code).await })
+    });
+    serve_with_gallery(listener, dispatch, pairer).await;
+}
+
+async fn serve_with_gallery(listener: tokio::net::TcpListener, dispatch: Dispatcher, pairer: GalleryPairer) {
     while let Ok((mut socket, address)) = listener.accept().await {
         let dispatch = Arc::clone(&dispatch);
+        let pairer = Arc::clone(&pairer);
         tokio::spawn(async move {
             let Ok(request) = read_request(&mut socket).await else { return; };
             let (method, path, head, body) = split_request(&request);
@@ -406,6 +450,16 @@ pub async fn serve(listener: tokio::net::TcpListener, dispatch: Dispatcher) {
                 }
                 LanDecision::Allow(LanRoute::PairedStatus) => {
                     respond_json(&mut socket, 200, paired_status_body(), false).await
+                }
+                LanDecision::Allow(LanRoute::GalleryPair) => {
+                    let result = match serde_json::from_str::<Value>(body) {
+                        Ok(payload) => pair_gallery_from_invitation(address.ip(), payload, &pairer).await,
+                        Err(_) => Err("Solicitud inválida".into()),
+                    };
+                    match result {
+                        Ok(body) => respond_json(&mut socket, 200, body, false).await,
+                        Err(error) => respond_json(&mut socket, 400, json!({"success": false, "error": error}), false).await,
+                    }
                 }
                 LanDecision::Allow(LanRoute::Dispatch) => {
                     let legacy = is_legacy_dispatch_route(path);
@@ -522,6 +576,74 @@ mod tests {
     use super::*;
     /// Serializa las pruebas que mutan el estado global de emparejamiento.
     static STATE_LOCK: Mutex<()> = Mutex::new(());
+
+    #[test]
+    fn gallery_qr_rejects_web_origins_and_non_local_peers() {
+        let base = LanRequest { method: "POST", path: "/pair/gallery", origin: None, local_peer: true, authorization: None };
+        assert_eq!(decide(base), LanDecision::Allow(LanRoute::GalleryPair));
+        assert!(matches!(decide(LanRequest { origin: Some("http://ejemplo.test"), ..base }), LanDecision::Reject { status: 403, .. }));
+        assert!(matches!(decide(LanRequest { local_peer: false, ..base }), LanDecision::Reject { status: 403, .. }));
+        assert_eq!(status_body()["gallery_qr_pairing"], true);
+    }
+
+    #[test]
+    fn gallery_qr_http_is_one_use_and_targets_only_the_scanning_phone() {
+        let _guard = STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let ticket = random().unwrap();
+            state().lock().unwrap().invitation = Some(Invitation { ticket: ticket.clone(), expires: Instant::now() + Duration::from_secs(60) });
+            let calls = Arc::new(Mutex::new(Vec::new()));
+            let recorded = Arc::clone(&calls);
+            let pairer: GalleryPairer = Arc::new(move |address, code| {
+                recorded.lock().unwrap().push((address.to_owned(), code.to_owned()));
+                Box::pin(async { Ok(json!({"paired": true})) })
+            });
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let address = listener.local_addr().unwrap();
+            let server = tokio::spawn(serve_with_gallery(listener, recording(Arc::new(Mutex::new(Vec::new())), None), pairer));
+            let mut payload = json!({"ticket": ticket, "device_name": "Super Galería", "code": "123456"});
+            // No se permite introducir una URL de devolución arbitraria.
+            payload["address"] = json!("http://192.168.1.77:1234");
+            assert_eq!(http(address, &order("/pair/gallery", None, &payload.to_string())).await.0, 400);
+            assert!(calls.lock().unwrap().is_empty());
+            payload.as_object_mut().unwrap().remove("address");
+            let (status, body) = http(address, &order("/pair/gallery", None, &payload.to_string())).await;
+            assert_eq!(status, 200);
+            let response: Value = serde_json::from_str(&body).unwrap();
+            assert_eq!(response["gallery_paired"], true);
+            assert!(response.get("token").is_none());
+            assert_eq!(*calls.lock().unwrap(), vec![("http://127.0.0.1:49288".to_string(), "123456".to_string())]);
+            assert_eq!(http(address, &order("/pair/gallery", None, &payload.to_string())).await.0, 400);
+            assert_eq!(calls.lock().unwrap().len(), 1);
+            server.abort();
+        });
+    }
+
+    #[test]
+    fn gallery_qr_never_reports_success_without_library_authorization() {
+        let _guard = STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            for result in [Err("El teléfono no responde".to_string()), Ok(json!({"paired": false}))] {
+                let ticket = random().unwrap();
+                state().lock().unwrap().invitation = Some(Invitation { ticket: ticket.clone(), expires: Instant::now() + Duration::from_secs(60) });
+                let pairer: GalleryPairer = Arc::new(move |_, _| { let result = result.clone(); Box::pin(async move { result }) });
+                let payload = json!({"ticket": ticket, "device_name": "Super Galería", "code": "123456"});
+                assert!(pair_gallery_from_invitation("127.0.0.1".parse().unwrap(), payload, &pairer).await.is_err());
+            }
+        });
+    }
+
+    #[test]
+    fn expired_gallery_qr_never_calls_the_phone() {
+        let _guard = STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let ticket = random().unwrap();
+            state().lock().unwrap().invitation = Some(Invitation { ticket: ticket.clone(), expires: Instant::now() - Duration::from_secs(1) });
+            let pairer: GalleryPairer = Arc::new(|_, _| panic!("Una invitación caducada no puede autorizar la galería"));
+            let payload = json!({"ticket": ticket, "device_name": "Super Galería", "code": "123456"});
+            assert!(pair_gallery_from_invitation("127.0.0.1".parse().unwrap(), payload, &pairer).await.is_err());
+        });
+    }
 
     #[test]
     fn invitation_is_one_use_and_requires_bearer() {

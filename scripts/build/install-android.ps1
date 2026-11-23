@@ -1,6 +1,6 @@
-<#
+﻿<#
 .SYNOPSIS
-    Compila e instala el APK autónomo de Aurora Synapse en un dispositivo Android físico vía ADB.
+    Compila e instala el APK autónomo de Synapse en un dispositivo Android físico vía ADB.
 
 .DESCRIPTION
     Verifica el entorno Android SDK/NDK, compila el frontend estático y el APK completo
@@ -15,7 +15,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 Write-Host "═══════════════════════════════════════════════════════════════" -ForegroundColor Cyan
-Write-Host "  📱 Aurora Synapse — Android Standalone ADB Deploy Pipeline   " -ForegroundColor Cyan
+Write-Host "  📱 Synapse — Android Standalone ADB Deploy Pipeline   " -ForegroundColor Cyan
 Write-Host "═══════════════════════════════════════════════════════════════" -ForegroundColor Cyan
 
 # 1. Check Connected Devices
@@ -101,7 +101,7 @@ if (-not $apkPath) {
 Write-Host "➔ 3/3 Instalando APK autónomo en el teléfono ($apkPath)..." -ForegroundColor Green
 adb -s $deviceId install -r $apkPath
 if ($LASTEXITCODE -eq 0) {
-    Write-Host "➔ Lanzando Aurora Synapse en el dispositivo ($deviceId)..." -ForegroundColor Green
+    Write-Host "➔ Lanzando Synapse en el dispositivo ($deviceId)..." -ForegroundColor Green
     adb -s $deviceId shell am start -n com.biglexj.aurorasynapse/.MainActivity | Out-Null
     Write-Host ""
     Write-Host "🎉 APK instalado y ejecutándose de forma 100% autónoma al 10,000 millones por ciento." -ForegroundColor Cyan

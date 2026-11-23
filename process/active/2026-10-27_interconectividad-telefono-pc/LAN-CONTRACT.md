@@ -24,8 +24,9 @@ El QR es la única fuente de identidad del PC para el teléfono:
 | Método y ruta | Credencial | Efecto | Respuesta |
 | --- | --- | --- | --- |
 | `OPTIONS *` | No | Ninguno (sondeo CORS) | `204` |
-| `GET /status` | No | Ninguno; estado informativo (`status`, `app`, `version`, `protocol`, `paired_protocol`) | `200` |
+| `GET /status` | No | Ninguno; estado informativo (`status`, `app`, `version`, `protocol`, `paired_protocol`, `gallery_qr_pairing`) | `200` |
 | `POST /pair/claim` | Ticket del QR | Canjea la invitación por una credencial de 12 h | `200 {success, token, pc_name, expires_in}`; `400` con motivo si el ticket caducó o no corresponde |
+| `POST /pair/gallery` | Ticket del QR y código efímero generado en Super Galería | Autoriza la biblioteca del mismo teléfono que hace la petición, por su IP de origen y el puerto fijo 49288 | `200 {success: true, gallery_paired: true, pc_name}` solo después de verificar `/agents/status`; `400` si falla. No devuelve token de despacho. |
 | `GET /paired/status` | Bearer | Ninguno; consulta de solo lectura | `200 {success, pc_name, linked, expires_in, protocol}` |
 | `POST /paired/dispatch` | Bearer | Ejecuta una orden de apertura/despacho en el PC | `200` con `status: "ok"` o `status: "error"` y `message` real de la app |
 | `POST /synapse`, `POST /dispatch` | Bearer | Lo mismo que la ruta canónica; **ruta heredada** | Igual, con `deprecated: true` |
@@ -33,7 +34,7 @@ El QR es la única fuente de identidad del PC para el teléfono:
 Reglas que aplican a todas:
 
 1. Solo se atienden pares de la red local (privadas, link-local o loopback).
-2. Las rutas del teléfono (`/pair/claim`, `/paired/*`) rechazan cualquier
+2. Las rutas del teléfono (`/pair/claim`, `/pair/gallery`, `/paired/*`) rechazan cualquier
    petición con cabecera `Origin`: un navegador no puede suplantar al teléfono.
 3. Un beacon de descubrimiento nunca acredita autorización. Solo el Bearer con
    una credencial vigente permite ejecutar una orden.
@@ -42,6 +43,15 @@ Reglas que aplican a todas:
 5. Un error de forma (`app_id` ausente/ inválido, contenido mayor de 8 KiB) es
    `400` y no ejecuta nada. Un rechazo de la app es `200` con
    `status: "error"` y el mensaje real, para que el teléfono lo muestre.
+
+### Vinculación de Super Galería en un escaneo — 2026-11-12
+
+- Se reutiliza el mismo QR v1; `gallery_qr_pairing: true` permite comprobar compatibilidad antes de consumir la invitación.
+- El teléfono abre el escáner desde «Conectar con Synapse», genera internamente el código de galería y envía únicamente `{ticket, device_name, code}` a `/pair/gallery`.
+- El PC consume el ticket una vez y llama al emparejamiento de Super Galería en `http://<IP-del-par>:49288`. No se permite aportar una dirección o puerto de devolución.
+- La credencial de la biblioteca se verifica contra el teléfono antes de guardarla en el almacén existente. Solo después se devuelve `gallery_paired: true`. El móvil no recibe una credencial para lanzar apps del PC.
+- Un QR vencido, código inválido, origen web o fallo del teléfono produce un error real. No hay reintentos ni autorización por beacon.
+- El código manual se conserva como alternativa. La revocación desde Super Galería conserva el contrato existente.
 
 ## 3. Resultado de una orden
 

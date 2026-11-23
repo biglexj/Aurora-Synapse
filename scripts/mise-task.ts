@@ -26,10 +26,10 @@ function runCmdSync(cmd: string[], cwd = root): { stdout: string; stderr: string
 
 const pkg = readJson(join(root, "package.json"));
 const appVersion = pkg.version;
-const appName = "Aurora Synapse";
+const appName = "Synapse";
 const repository = "biglexj/Aurora-Synapse";
 
-const help = `Aurora Synapse: mise <dev|build|check|test|release|publish> [opciones]
+const help = `Synapse: mise <dev|build|check|test|release|publish> [opciones]
   dev      Ejecutar en modo desarrollo (Tauri v2 + Vite).
   build    Compilar frontend y binario de escritorio sin generar instalador.
   check    Verificar tipos de TypeScript y el codigo Rust sin emitir artefactos de distribucion.
@@ -243,7 +243,7 @@ export async function main(args = Bun.argv.slice(2)): Promise<number> {
     if (action === "publish") {
         return publishRelease({
             slug: "aurora-synapse",
-            appName: "Aurora Synapse",
+            appName: "Synapse",
             repository: "biglexj/Aurora-Synapse",
             version: appVersion,
             projectRoot: root,

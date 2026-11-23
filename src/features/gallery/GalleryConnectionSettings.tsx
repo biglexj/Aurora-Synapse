@@ -75,7 +75,7 @@ export function GalleryConnectionSettings({ isMobile }: { isMobile: boolean }) {
     </div></div>
     <span className={`gallery-connection-badge ${connection.paired ? "is-connected" : ""}`}><span aria-hidden="true">●</span> {connection.paired ? "Conectada y autorizada" : connection.reachable ? "Disponible · falta autorizar" : "Sin conexión autorizada"}</span>
     <p className="gallery-settings-help">Consulta y transfiere medios usando la misma red local que Prisma.</p>
-    <div className="gallery-pairing-hint"><strong>Vincular o renovar acceso</strong><p>En Super Galería, abre Ajustes → Conectar agentes con Synapse. Genera un código e introdúcelo aquí antes de que caduque.</p></div>
+    <div className="gallery-pairing-hint"><strong>Conectar con QR</strong><p>En Super Galería, abre Ajustes → Conectar con Synapse y escanea el QR de este PC. También puedes usar un código manual.</p></div>
     
     {devices.length > 0 ? (
       <div className="gallery-field">

@@ -13,7 +13,7 @@ export const APP_CURRENT_VERSION = "1.0.1";
  * de acuerdo a los estándares del Core (Core-Docs).
  */
 export function sanitizeReleaseNotes(body: string): string {
-  if (!body) return "Mejoras de estabilidad, rendimiento y enrutamiento en el ecosistema Aurora.";
+  if (!body) return "Mejoras de estabilidad, rendimiento y enrutamiento en Synapse.";
   return body
     .replace(/^#+\s*(.*)$/gm, "$1") // Convierte encabezados # a texto plano
     .replace(/^[-*]\s+/gm, "• ") // Convierte bullets a puntos estilizados
@@ -65,7 +65,7 @@ export async function checkAppUpdates(): Promise<UpdateCheckResult> {
       available,
       current_version: APP_CURRENT_VERSION,
       latest_version: tag || APP_CURRENT_VERSION,
-      release_name: data.name || data.tag_name || `Aurora Synapse v${tag}`,
+      release_name: data.name || data.tag_name || `Synapse v${tag}`,
       release_notes: data.body || "",
       published_at: data.published_at || "",
       html_url: data.html_url || "https://github.com/biglexj/Aurora-Synapse/releases",

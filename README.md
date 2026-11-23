@@ -1,6 +1,6 @@
-# ⚡ Aurora Synapse
+# ⚡ Synapse
 
-> **Orquestador Universal, Clasificador de Intención y Launchpad Multiplataforma para el Ecosistema Aurora.**
+> **Orquestador Universal, Clasificador de Intención y Launchpad Multiplataforma para el Ecosistema Biglex.**
 
 [![License: GPL-2.0](https://img.shields.io/badge/License-GPL--2.0-blue.svg)](LICENSE)
 [![Framework](https://img.shields.io/badge/Tauri-v2-24C8D8?logo=tauri&logoColor=white)](https://v2.tauri.app)
@@ -18,15 +18,15 @@
 
 ---
 
-## 🏛️ ¿Qué es Aurora Synapse?
+## 🏛️ ¿Qué es Synapse?
 
-**Aurora Synapse** es la aplicación central de despacho y enrutamiento inteligente del ecosistema **biglexj**. Actúa como el puente universal de comunicación tanto entre dispositivos (teléfono Android ↔ PC con Windows) como entre aplicaciones satélite nativas y herramientas web.
+**Synapse** (antes *Aurora Synapse*) es la aplicación central de despacho y enrutamiento inteligente del ecosistema **biglexj**. Actúa como el puente universal de comunicación tanto entre dispositivos (teléfono Android ↔ PC con Windows) como entre aplicaciones satélite nativas y herramientas web.
 
-En lugar de requerir emparejamientos individuales en cada aplicación, **Aurora Synapse** recibe el contenido desde el *Share Sheet* de Android o la barra de despacho en PC, analiza la intención mediante reglas deterministas de dominio y tipo MIME, y enruta el payload inmediatamente a la aplicación especializada correcta:
+En lugar de requerir emparejamientos individuales en cada aplicación, **Synapse** recibe el contenido desde el *Share Sheet* de Android o la barra de despacho en PC, analiza la intención mediante reglas deterministas de dominio y tipo MIME, y enruta el payload inmediatamente a la aplicación especializada correcta:
 
 ```mermaid
 flowchart TD
-    SHARE["📤 Entrada (Share Sheet Android / Bar de Despacho)"] --> SYN["⚡ Aurora Synapse (Puerto 49295)"]
+    SHARE["📤 Entrada (Share Sheet Android / Bar de Despacho)"] --> SYN["⚡ Synapse (Puerto 49295)"]
     SYN --> INTENT{"Clasificador de Intención"}
 
     INTENT -->|"🎨 Ilustraciones / Galerías"| GDL["🖼️ Gallery-DL GUI (18274)"]
@@ -139,7 +139,7 @@ bun run tauri dev
 
 ### Operación con Mise (Estándar Ecosistema)
 
-Aurora Synapse implementa la interfaz universal de tareas mediante Mise:
+Synapse implementa la interfaz universal de tareas mediante Mise:
 
 | Tarea | Propósito |
 |---|---|

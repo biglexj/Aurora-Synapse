@@ -73,7 +73,7 @@ export function PcQrConnection({ isMobile, onConnected, children }: { isMobile: 
   return <div className={`pc-qr-section ${invitation && !connected ? "showing-qr" : ""}`}>
     {(!invitation || connected) && children}
     <strong className="setting-title">{isMobile ? "Conectar con el PC por QR" : "Conectar un teléfono por QR"}</strong>
-    <p className="gallery-settings-help">{isMobile ? "Abre Ajustes en Synapse del PC y escanea su código. Ambos deben estar en la misma red local." : "En Synapse del teléfono, abre Ajustes → Escanear QR del PC."}</p>
+    <p className="gallery-settings-help">{isMobile ? "Abre Ajustes en Synapse del PC y escanea su código. Ambos deben estar en la misma red local." : "En Super Galería, abre Ajustes → Conectar con Synapse y escanea este código."}</p>
     {connected ? <p className="gallery-connection-badge is-connected" role="status">● {isMobile ? `Conectado a ${pc?.pc_name}` : `${pairing?.device_name} vinculado`}</p> : null}
     {isMobile ? <>
       <button type="button" className="lan-ping-btn" disabled={busy} onClick={() => { void scan(); }}>{busy ? "Conectando…" : "Escanear QR del PC"}</button>
@@ -83,7 +83,7 @@ export function PcQrConnection({ isMobile, onConnected, children }: { isMobile: 
       </div></div> : null}
     </> : <>
       {invitation && !connected ? <div className="pc-qr-preview">
-        {!expired ? <img src={`data:image/svg+xml,${encodeURIComponent(invitation.svg)}`} alt="Código QR temporal para conectar Synapse del teléfono" width="224" height="224" /> : null}
+        {!expired ? <img src={`data:image/svg+xml,${encodeURIComponent(invitation.svg)}`} alt="Código QR temporal para conectar el teléfono" width="224" height="224" /> : null}
         <p className="gallery-settings-help" role="status">{expired ? "El QR caducó. Genera otro para conectar." : `Caduca en ${pairing?.expires_in ?? invitation.expires_in} s · ${invitation.address}`}</p>
       </div> : null}
       <div className="pc-qr-actions">
@@ -91,7 +91,7 @@ export function PcQrConnection({ isMobile, onConnected, children }: { isMobile: 
         {invitation && !connected ? <button type="button" className="theme-chip" onClick={() => { void invoke("cancel_pc_invitation").catch(() => {}); setInvitation(null); setPairing(null); }}>Volver</button> : null}
       </div>
     </>}
-    <p className="gallery-settings-help">El vínculo dura hasta 12 horas o hasta salir de Synapse del PC. El acceso a Super Galería se autoriza aparte.</p>
+    <p className="gallery-settings-help">{isMobile ? "El vínculo dura hasta 12 horas o hasta salir de Synapse del PC." : "También puedes escanearlo desde Synapse del teléfono. El acceso a tu galería se revoca desde Super Galería."}</p>
     {error ? <p className="gallery-settings-help" role="alert">{error}</p> : null}
   </div>;
 }

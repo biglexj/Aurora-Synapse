@@ -1,9 +1,9 @@
-# Configuración de tareas de Aurora Synapse mediante Mise
+# Configuración de tareas de Synapse mediante Mise
 # Reutiliza el estándar común: dev, build, release, publish
 
 [tasks.dev]
 raw_args = true
-description = "Ejecutar Aurora Synapse en desarrollo (Tauri v2 + Vite)"
+description = "Ejecutar Synapse en desarrollo (Tauri v2 + Vite)"
 file = "scripts/mise-task.ts"
 
 [tasks.build]

@@ -1,13 +1,14 @@
 # Conectar Synapse del teléfono con el PC
 
-Implementado el 2026-10-23. Es una conexión de enrutamiento con el PC; la
-autorización de Super Galería sigue siendo independiente.
+El QR del PC admite dos recorridos: Synapse del teléfono lo usa para enrutar acciones al PC; Super Galería lo usa para autorizar su biblioteca con un solo escaneo. Ambos conservan permisos y credenciales separados.
 
 ## Uso
 
 1. PC: Ajustes → Conexiones → Mostrar QR de conexión.
 2. Teléfono: Ajustes → Conexiones → Escanear QR del PC.
 3. Revisar la dirección escaneada y confirmar la conexión.
+
+Desde Super Galería (ampliación del 2026-11-12): abre Ajustes → Conectar con Synapse y pulsa «Escanear QR». Apunta al QR del PC. El código de autorización se intercambia internamente y la pantalla solo muestra «Conectado» cuando el PC verifica el permiso de la biblioteca. El escáner no se abre automáticamente; el código manual sigue disponible.
 
 Ambos dispositivos deben estar en la misma red local. La aplicación configura
 la IP del PC sin escribirla. Los envíos posteriores a ese PC usan la ruta
@@ -19,6 +20,7 @@ autenticada `/paired/dispatch` y propagan los errores del receptor.
 - QR con 256 bits aleatorios, un uso y caducidad de 90 segundos. Generar otro
   o cerrar ajustes invalida el anterior. El QR nunca contiene credenciales MCP.
 - `POST /pair/claim` intercambia la invitación por una credencial independiente.
+- `POST /pair/gallery` consume la misma clase de invitación y un código efímero del teléfono; vuelve únicamente a la IP del solicitante en 49288, verifica el acceso a la biblioteca y no devuelve credenciales de despacho al móvil. Se anuncia mediante `gallery_qr_pairing` en `/status`.
 - `/paired/status` y `/paired/dispatch` exigen Bearer. No se aceptan orígenes web
   en estas rutas ni en el intercambio; solo direcciones locales.
 - La credencial del teléfono se cifra con Android Keystore, en un espacio
@@ -26,8 +28,7 @@ autenticada `/paired/dispatch` y propagan los errores del receptor.
   en memoria. Caduca a las 12 horas o al salir del proceso del PC.
 - El PC muestra «vinculado» después de recibir una petición autenticada; eso
   no significa que el teléfono esté conectado permanentemente.
-- Se mantiene la compatibilidad con las rutas LAN anteriores. Este cambio no
-  convierte esas rutas heredadas en rutas autenticadas.
+- Las rutas LAN heredadas `/synapse` y `/dispatch` también exigen Bearer; el contrato vigente se detalla en [LAN-CONTRACT.md](../../process/active/2026-10-27_interconectividad-telefono-pc/LAN-CONTRACT.md).
 - El servidor MCP permanece en loopback; no se abre a la LAN para emparejar.
 
 El escáner nativo usa [Google Code Scanner](https://developers.google.com/ml-kit/vision/barcode-scanning/code-scanner)

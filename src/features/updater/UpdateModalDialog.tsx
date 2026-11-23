@@ -1,4 +1,5 @@
 import React from "react";
+import { ModalDialog } from "../../shared/ModalDialog";
 import { UpdateCheckResult } from "./types";
 import { sanitizeReleaseNotes } from "./updaterService";
 
@@ -16,25 +17,25 @@ export const UpdateModalDialog: React.FC<UpdateModalDialogProps> = ({
   const sanitizedNotes = sanitizeReleaseNotes(update.release_notes);
 
   return (
-    <div className="update-modal-backdrop" onClick={onClose}>
-      <div
-        className="update-modal-dialog"
-        onClick={(e) => e.stopPropagation()}
-        role="dialog"
-        aria-modal="true"
-      >
+    <ModalDialog
+      isOpen={true}
+      onClose={onClose}
+      labelledBy="update-modal-title"
+      className="update-modal-shell"
+    >
+      <div className="update-modal-dialog">
         <div className="update-modal-header">
-          <div className="update-badge-icon">🚀</div>
+          <div className="update-badge-icon" aria-hidden="true">🚀</div>
           <div className="update-header-info">
             <span className="update-overtitle">NUEVA ACTUALIZACIÓN DISPONIBLE</span>
-            <h2 className="update-title">{update.release_name}</h2>
+            <h2 id="update-modal-title" className="update-title">{update.release_name}</h2>
             <div className="update-version-chips">
               <span className="version-chip current">Actual: v{update.current_version}</span>
-              <span className="version-arrow">➔</span>
+              <span className="version-arrow" aria-hidden="true">➔</span>
               <span className="version-chip next">Nueva: v{update.latest_version}</span>
             </div>
           </div>
-          <button className="update-close-btn" onClick={onClose} aria-label="Cerrar">
+          <button type="button" className="update-close-btn" onClick={onClose} aria-label="Cerrar actualización">
             ✕
           </button>
         </div>
@@ -63,7 +64,7 @@ export const UpdateModalDialog: React.FC<UpdateModalDialogProps> = ({
                 rel="noreferrer"
                 className="update-action-btn primary"
               >
-                📱 Descargar APK Universal
+                Descargar APK Universal
               </a>
             ) : (
               <a
@@ -72,7 +73,7 @@ export const UpdateModalDialog: React.FC<UpdateModalDialogProps> = ({
                 rel="noreferrer"
                 className="update-action-btn primary"
               >
-                🌐 Ver en GitHub
+                Ver en GitHub
               </a>
             )
           ) : (
@@ -84,7 +85,7 @@ export const UpdateModalDialog: React.FC<UpdateModalDialogProps> = ({
                   rel="noreferrer"
                   className="update-action-btn primary"
                 >
-                  ⚡ Descargar Instalador (.exe)
+                  Descargar instalador (.exe)
                 </a>
               )}
               {update.apk_url && (
@@ -94,7 +95,7 @@ export const UpdateModalDialog: React.FC<UpdateModalDialogProps> = ({
                   rel="noreferrer"
                   className="update-action-btn secondary"
                 >
-                  📱 Descargar APK
+                  Descargar APK
                 </a>
               )}
               {!update.exe_url && !update.apk_url && (
@@ -104,16 +105,16 @@ export const UpdateModalDialog: React.FC<UpdateModalDialogProps> = ({
                   rel="noreferrer"
                   className="update-action-btn primary"
                 >
-                  🌐 Abrir Release en GitHub
+                  Abrir lanzamiento en GitHub
                 </a>
               )}
             </>
           )}
-          <button className="update-action-btn ghost" onClick={onClose}>
+          <button type="button" className="update-action-btn ghost" onClick={onClose}>
             Posponer
           </button>
         </div>
       </div>
-    </div>
+    </ModalDialog>
   );
 };

@@ -1179,9 +1179,9 @@ fn set_autostart_setting(#[allow(unused)] app: tauri::AppHandle, enable: bool) -
                 // to avoid launching target\debug\aurora-synapse.exe on Windows boot (which causes 404/connection errors
                 // because the Vite dev server is not running).
                 if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
-                    let release_exe = std::path::PathBuf::from(&local_app_data)
-                        .join("Aurora Synapse")
-                        .join("aurora-synapse.exe");
+                    let release_exe = [std::path::PathBuf::from(&local_app_data).join("Programs").join("Synapse").join("aurora-synapse.exe"), std::path::PathBuf::from(&local_app_data).join("Aurora Synapse").join("aurora-synapse.exe")].into_iter().find(|p| p.exists()).unwrap_or_default()
+                        // Ruta resuelta arriba (Programs\Synapse o legado Aurora Synapse)
+                        ;
 
                     if release_exe.exists() {
                         let cmd_val = format!("\"{}\" --autostart", release_exe.to_string_lossy());
@@ -1191,7 +1191,7 @@ fn set_autostart_setting(#[allow(unused)] app: tauri::AppHandle, enable: bool) -
                                 "add",
                                 "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",
                                 "/v",
-                                "Aurora Synapse",
+                                "Synapse",
                                 "/t",
                                 "REG_SZ",
                                 "/d",
@@ -1214,7 +1214,7 @@ fn set_autostart_setting(#[allow(unused)] app: tauri::AppHandle, enable: bool) -
                         "delete",
                         "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",
                         "/v",
-                        "Aurora Synapse",
+                        "Synapse",
                         "/f",
                     ])
                     .creation_flags(0x08000000)
@@ -1285,7 +1285,7 @@ fn is_version_greater(remote: &str, current: &str) -> bool {
 #[tauri::command]
 async fn check_for_updates() -> Result<UpdateCheckResult, String> {
     let client = reqwest::Client::builder()
-        .user_agent(format!("Aurora-Synapse/{}", env!("CARGO_PKG_VERSION")))
+        .user_agent(format!("Synapse/{}", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| e.to_string())?;
 
@@ -1510,19 +1510,19 @@ pub fn run() {
 
                 let app = _app;
                 // System Tray Menu Setup
-                let show_item = MenuItemBuilder::with_id("show", "Abrir Aurora Synapse").build(app)?;
-                let settings_item = MenuItemBuilder::with_id("settings", "Configuración").build(app)?;
+                let show_item = MenuItemBuilder::with_id("show", "Abrir Synapse").build(app)?;
+                let settings_item = MenuItemBuilder::with_id("settings", "Ajustes").build(app)?;
                 let separator = PredefinedMenuItem::separator(app)?;
-                let quit_item = MenuItemBuilder::with_id("quit", "Salir de Aurora Synapse").build(app)?;
+                let quit_item = MenuItemBuilder::with_id("quit", "Salir de Synapse").build(app)?;
 
                 let tray_menu = MenuBuilder::new(app)
                     .items(&[&show_item, &settings_item, &separator, &quit_item])
                     .build()?;
 
                 let tray_tooltip = if is_dev_mode {
-                    "Aurora Synapse (Dev) · Orquestador Universal"
+                    "Synapse (Dev) · Orquestador universal"
                 } else {
-                    "Aurora Synapse · Orquestador Universal"
+                    "Synapse · Orquestador universal"
                 };
 
                 let tray_icon = Image::from_bytes(include_bytes!("../icons/tray-icon.png"))
@@ -1588,7 +1588,7 @@ pub fn run() {
                 // Window visibility & autostart handling
                 if let Some(main_window) = app.get_webview_window("main") {
                     if is_dev_mode {
-                        let _ = main_window.set_title("Aurora Synapse (Dev)");
+                        let _ = main_window.set_title("Synapse (Dev)");
                     }
 
                     if !is_autostart {

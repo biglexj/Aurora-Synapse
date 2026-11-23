@@ -135,6 +135,17 @@ pub async fn pair(address: &str, code: &str) -> Result<Value, String> {
         .as_str()
         .filter(|v| v.len() >= 32)
         .ok_or("Credencial de Galería inválida")?;
+    let confirmation = response_json(
+        client(5)?
+            .get(url.join("api/v1/synapse/agents/status").unwrap())
+            .bearer_auth(credential)
+            .send()
+            .await
+            .map_err(|_| "No se pudo verificar la autorización de Super Galería")?,
+    ).await?;
+    if confirmation["authorized"] != true {
+        return Err("Super Galería no confirmó la autorización".into());
+    }
     super::gallery_credentials::save(credential)?;
     let path = config_path();
     std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;

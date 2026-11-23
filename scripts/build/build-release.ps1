@@ -1,6 +1,6 @@
 ﻿<#
 .SYNOPSIS
-    Script oficial de lanzamiento de Release para Aurora Synapse.
+    Script oficial de lanzamiento de Release para Synapse.
 
 .DESCRIPTION
     Implementa el estándar universal de Core-Docs:
@@ -85,7 +85,7 @@ if (-not $Version) {
 
 Write-Host ""
 Write-Host "═══════════════════════════════════════════════════════════════" -ForegroundColor Cyan
-Write-Host "  ⚡ Aurora Synapse — Official Release Pipeline v$Version      " -ForegroundColor Cyan
+Write-Host "  ⚡ Synapse — Official Release Pipeline v$Version      " -ForegroundColor Cyan
 Write-Host "═══════════════════════════════════════════════════════════════" -ForegroundColor Cyan
 Write-Host ""
 
@@ -270,7 +270,7 @@ if (-not $currentBranch) { $currentBranch = "master" }
 git add .
 $hasStagedChanges = (& git status --porcelain)
 if ($hasStagedChanges) {
-    git commit -m "release: v$Version - Publicación oficial Aurora Synapse"
+    git commit -m "release: v$Version - Publicación oficial Synapse"
 }
 git tag -a "v$Version" -m "Release v$Version" -f
 
@@ -289,12 +289,12 @@ $assetsToUpload = @($publishedAssets) + $hashFile
 
 if (-not $ReleaseNotes) {
     if (Test-Path $releaseNotesFile) {
-        gh release create "v$Version" @assetsToUpload --title "Aurora Synapse v$Version" -F $releaseNotesFile
+        gh release create "v$Version" @assetsToUpload --title "Synapse v$Version" -F $releaseNotesFile
     } else {
-        gh release create "v$Version" @assetsToUpload --title "Aurora Synapse v$Version" --notes "Lanzamiento oficial de Aurora Synapse v$Version"
+        gh release create "v$Version" @assetsToUpload --title "Synapse v$Version" --notes "Lanzamiento oficial de Synapse v$Version"
     }
 } else {
-    gh release create "v$Version" @assetsToUpload --title "Aurora Synapse v$Version" --notes $ReleaseNotes
+    gh release create "v$Version" @assetsToUpload --title "Synapse v$Version" --notes $ReleaseNotes
 }
 
 $githubAssetUrl = "https://github.com/biglexj/Aurora-Synapse/releases/download/v$Version/Aurora-Synapse-v$Version-Setup.exe"
@@ -324,7 +324,7 @@ if ($SkipAuroraUpload) {
 
             $releaseMsg = if (Test-Path $releaseNotesFile) {
                 [System.IO.File]::ReadAllText($releaseNotesFile, [System.Text.Encoding]::UTF8)
-            } else { "Aurora Synapse v$Version" }
+            } else { "Synapse v$Version" }
 
             try {
                 $sha256Hash = (Get-FileSha256 -Path $installerTarget).ToLower()
@@ -349,7 +349,7 @@ if ($SkipAuroraUpload) {
                                   } `
                                   -Body $releaseBody | Out-Null
 
-                Write-Host "  ✅ Aurora Synapse v$Version registrado exitosamente en biglexj.com" -ForegroundColor Cyan
+                Write-Host "  ✅ Synapse v$Version registrado exitosamente en biglexj.com" -ForegroundColor Cyan
             } catch {
                 Write-Host "  ⚠️ Error durante la notificación a biglexj.com: $_" -ForegroundColor DarkYellow
             }
