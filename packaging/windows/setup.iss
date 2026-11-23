@@ -93,9 +93,8 @@ spanish.RunApp=Ejecutar {#MyAppName}
 [Files]
 ; Extraído explícitamente por la UI; al principio para evitar descomprimir payload solid.
 Source: "{#MyAppIcon}"; Flags: dontcopy
-; Payload real: el ejecutario compulado por tauri build --no-bundle.
-; Tauri incrusta dist/ dentro del .exe, asi que este archivo lo es todo.
-Source: "..\..\src-tauri\target\release\aurora-synapse.exe"; DestDir: "{app}"; Flags: ignoreversion
+; Payload real: el ejecutable nativo compilado por cargo build --release (Rust + GPUI).
+Source: "..\..\target\release\aurora-synapse.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 #ifndef MyTemplatePreview
 [Icons]

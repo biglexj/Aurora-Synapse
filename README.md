@@ -3,10 +3,12 @@
 > **Orquestador Universal, Clasificador de Intención y Launchpad Multiplataforma para el Ecosistema Biglex.**
 
 [![License: GPL-2.0](https://img.shields.io/badge/License-GPL--2.0-blue.svg)](LICENSE)
-[![Framework](https://img.shields.io/badge/Tauri-v2-24C8D8?logo=tauri&logoColor=white)](https://v2.tauri.app)
-[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Android-6366f1)](#)
+[![Framework](https://img.shields.io/badge/Rust-GPUI-00C9B9?logo=rust&logoColor=white)](https://www.rust-lang.org)
+[![Platform](https://img.shields.io/badge/Platform-Windows-6366f1)](#)
 [![Release](https://img.shields.io/badge/release-v1.0.1-00C9B9)](https://github.com/biglexj/Aurora-Synapse/releases)
 [![Author](https://img.shields.io/badge/Author-Biglex%20J-ec4899)](https://biglexj.com)
+
+> **Nota de ramas**: la rama `main` aloja la versión nativa de escritorio en **Rust + GPUI** (`gpui-kit`). La versión previa en **Tauri v2 + React + Android** se conserva congelada en la rama `v-tauri`.
 
 ---
 
@@ -48,7 +50,7 @@ flowchart TD
   - Pestaña **`Web`**: Suite completa de herramientas de desarrollo, estudio musical, chat comunitario y analíticas de `biglexj.com`.
 - 📐 **Diseño Fluido y Rejilla Adaptativa**: Aprovechamiento total del 100% del ancho de pantalla con escalado dinámico de 2 a 6 columnas.
 - ⚙️ **System Tray & Residencia en Segundo Plano**: Minimización a la bandeja del sistema al presionar `X` para escucha reactiva permanente en segundo plano.
-- 🔄 **Persistencia de Ventana**: Recuerda automáticamente tamaño, posición y estado de maximizado (`tauri-plugin-window-state`).
+- 🔄 **Persistencia de Ventana**: Recuerda automáticamente tamaño y posición al cerrar (`preferences.json`).
 - ⚡ **Auto-Run**: Opción de inicio automático con Windows sin fricción.
 
 ---
@@ -58,12 +60,11 @@ flowchart TD
 | Artefacto | Archivo | Notas |
 | :--- | :--- | :--- |
 | Windows x64 | `Aurora-Synapse-v1.0.1-Setup.exe` | Instalador oficial **Inno Setup** (`packaging/windows/setup.iss`). Instalación por usuario, sin elevación. |
-| Android | `Aurora-Synapse-v1.0.1.apk` | APK universal autónomo. Variante `debug` firmada con la clave de depuración: requiere habilitar *fuentes desconocidas* y no sirve para tiendas. |
-| Sumas | `SHA256SUMS.txt` | SHA-256 **solo** de los dos artefactos publicados. Verificar con `sha256sum -c SHA256SUMS.txt`. |
+| Sumas | `SHA256SUMS.txt` | SHA-256 del instalador publicado. Verificar con `sha256sum -c SHA256SUMS.txt`. |
 
 - El instalador de Windows se genera con la plantilla compartida de Biglex en Inno Setup; la migración desde el instalador anterior está en [`packaging/windows/MIGRATION.md`](packaging/windows/MIGRATION.md).
-- La versión canónica vive en `package.json` y se propaga a `tauri.conf.json`, `Cargo.toml`, el instalador y el APK. El número de versión visible en *Acerca de* y el del endpoint `GET /status` deben coincidir con ella.
-- WebView2 Runtime debe estar disponible en el equipo donde se instala.
+- La versión canónica vive en `Cargo.toml` y se propaga al binario nativo y al instalador. El número de versión visible en *Acerca de* y el del endpoint `GET /status` deben coincidir con ella.
+- La aplicación móvil Android heredada (Tauri v2) se conserva congelada en la rama `v-tauri`.
 
 ---
 
@@ -102,39 +103,14 @@ desde el equipo donde corre su backend. Para escalado, configurar
 Una URL loopback no conecta un backend alojado en otro servidor con este PC.
 
 ### Requisitos
-- [Bun](https://bun.sh) (v1.1+)
 - [Rust](https://www.rust-lang.org) (v1.85+)
-- [Android Studio & NDK](https://developer.android.com) (opcional para compilar en Android)
-- [ImageMagick](https://imagemagick.org) (para regenerar iconos)
-
-### Iconos
-
-```bash
-# Sincroniza los iconos del ecosistema y regenera el set de Tauri
-bun run sync:icons
-```
-
-El script toma la fuente canónica de
-`D:\Imágenes\03_Proyectos\02_Development\Icons\Applications\Aurora-Synapse` y deja:
-
-- `Aurora-Synapse.webp` → icono de escritorio y de la app (variante con fondo).
-- `Aurora-Synapse-transparent.webp` → **icono del launcher de Android**.
-
-El launcher de Android usa iconos adaptativos de 108×108dp: la máscara del
-launcher solo deja ver el **círculo interior de 66dp**. Por eso la capa
-*foreground* se genera con el artwork reducido al 48% del lienzo y fondo
-transparente, y la capa *background* aporta el color. Si el artwork se
-coloca a pantalla completa, los brazos del emblema se cortan en el móvil.
-El manifiesto `assets/branding/icons/tauri/icon-manifest.json` deja esos
-valores ajustados en un solo sitio.
+- [Bun](https://bun.sh) (v1.1+, ejecutor de scripts Mise)
+- [ImageMagick](https://imagemagick.org) (opcional, para regenerar iconos)
 
 ### Iniciar en Desarrollo
 ```bash
-# Instalar dependencias
-bun install
-
-# Ejecutar aplicación de escritorio en modo desarrollo
-bun run tauri dev
+# Ejecutar aplicación nativa de escritorio (Rust + GPUI)
+mise dev
 ```
 
 ### Operación con Mise (Estándar Ecosistema)
@@ -143,11 +119,11 @@ Synapse implementa la interfaz universal de tareas mediante Mise:
 
 | Tarea | Propósito |
 |---|---|
-| `mise dev` | Ejecutar en modo desarrollo (`tauri dev`). |
-| `mise build` | Compilar frontend y binario de escritorio sin generar instaladores. |
-| `mise check` | Verificar tipos de TypeScript y el código Rust sin emitir artefactos de distribución. |
-| `mise test` | Ejecutar las pruebas unitarias del módulo Rust del puente MCP. |
-| `mise release` | Generar distribuibles locales en `release/` (Setup `.exe`, APK y `SHA256SUMS.txt`) sin publicar. |
+| `mise dev` | Ejecutar en modo desarrollo (`cargo run`). |
+| `mise build` | Compilar binario nativo en modo release (`cargo build --release`). |
+| `mise check` | Verificar el código Rust (`cargo check --all-targets`). |
+| `mise test` | Ejecutar las pruebas unitarias de Rust (`cargo test --lib`). |
+| `mise release` | Generar distribuibles locales en `release/` (Setup `.exe` y `SHA256SUMS.txt`) sin publicar. |
 | `mise publish` | Publicar en GitHub Releases y sincronizar ficha en Aurora. Es explícito y exige autorización: no se ejecuta como efecto secundario de `build` ni de `release` (`--plan` y `--check` sin escritura). |
 
 Opciones de inspección y comprobación:
@@ -160,9 +136,6 @@ La arquitectura local (stack, puertos, mapa del repositorio y decisiones de prod
 ### Flujos directos auxiliares
 
 ```bash
-# Compilar e Instalar en Android
-powershell.exe -ExecutionPolicy Bypass -File .\scripts\build\install-android.ps1
-
 # Empaquetar el Instalador de Windows (sin publicar)
 powershell.exe -ExecutionPolicy Bypass -File .\scripts\packaging\Build-Installer.ps1
 
