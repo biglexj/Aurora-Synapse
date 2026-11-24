@@ -59,7 +59,7 @@ if (process.argv.includes('--gallery') || receiveFixture) {
   assert.equal(gallery.paired, true, 'Introduce el código del teléfono en Synapse antes de esta prueba');
   const directory = await mkdtemp(join(tmpdir(), 'synapse-intelligence-gallery-'));
   const input = join(directory, receiveFixture || `synapse_mcp_${Date.now()}.png`);
-  await copyFile(join(root, 'src-tauri/icons/32x32.png'), input);
+  await copyFile(join(root, 'assets/branding/icons/tray-icon.png'), input);
   const uploaded = receiveFixture ? null : await invoke('synapse.gallery_send', { file_path: input });
   if (uploaded) assert.equal(uploaded.completed, true);
   const name = uploaded?.phone?.file_name || input.split(/[\\/]/).at(-1);

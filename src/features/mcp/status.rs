@@ -17,7 +17,7 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::mcp::{protocol, routes};
+use crate::features::mcp::{protocol, routes};
 
 /// Tiempo máximo de una sonda HTTP contra una aplicación satélite.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
@@ -160,12 +160,12 @@ pub async fn status() -> McpServerStatus {
     let tool_count = tools.len();
 
     let (gallery, luna, prisma, upscaler, gallery_dl, davinci) = tokio::join!(
-        crate::mcp::gallery::status(),
+        crate::features::mcp::gallery::status(),
         runtime.state.tools.luna_status(),
         runtime.state.tools.prisma_status(),
         runtime.state.tools.upscaler_status(),
         probe_gallery_dl(),
-        crate::mcp::davinci::status(),
+        crate::features::mcp::davinci::status(),
     );
 
     let apps = vec![
@@ -201,7 +201,7 @@ pub async fn status() -> McpServerStatus {
         endpoint: Some(format!(
             "http://127.0.0.1:{}{}",
             runtime.port,
-            crate::mcp::server::MCP_PATH
+            crate::features::mcp::server::MCP_PATH
         )),
         host: Some("127.0.0.1".to_string()),
         port: Some(runtime.port),
@@ -218,7 +218,7 @@ pub async fn status() -> McpServerStatus {
 }
 
 /// Traduce el catálogo MCP de herramientas al contrato de la interfaz.
-fn collect_tools(registry: &crate::mcp::tools::ToolRegistry) -> Vec<McpToolInfo> {
+fn collect_tools(registry: &crate::features::mcp::tools::ToolRegistry) -> Vec<McpToolInfo> {
     registry
         .list()
         .iter()
@@ -427,7 +427,7 @@ async fn probe_gallery_dl() -> Probe {
 
 /// Puerto real de Gallery-DL GUI según el catálogo de la aplicación.
 fn gallery_dl_port() -> u16 {
-    crate::app_catalog()
+    crate::features::catalog::app_catalog()
         .iter()
         .find(|app| app.id == "gallerydl")
         .map(|app| app.port)
@@ -455,7 +455,7 @@ mod tests {
 
     #[test]
     fn toda_herramienta_publicada_tiene_aplicacion_canonica() {
-        let registry = crate::mcp::tools::ToolRegistry::new();
+        let registry = crate::features::mcp::tools::ToolRegistry::new();
         for tool in collect_tools(&registry) {
             assert!(!tool.name.is_empty());
             assert!(
@@ -476,7 +476,7 @@ mod tests {
 
     #[test]
     fn el_catalogo_publica_todas_las_herramientas_del_contrato() {
-        let registry = crate::mcp::tools::ToolRegistry::new();
+        let registry = crate::features::mcp::tools::ToolRegistry::new();
         let herramientas = collect_tools(&registry);
         assert_eq!(herramientas.len(), 27);
         assert_eq!(herramientas.iter().filter(|t| t.app_id == SUPER_GALLERY).count(), 5);

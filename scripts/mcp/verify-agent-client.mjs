@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const binary = process.env.AURORA_SYNAPSE_BIN
   ? resolve(process.env.AURORA_SYNAPSE_BIN)
-  : resolve(root, 'src-tauri/target/debug/aurora-synapse.exe');
+  : resolve(root, 'target/debug/aurora-synapse.exe');
 
 const workspace = mkdtempSync(join(tmpdir(), 'synapse-agente-real-'));
 const configPath = join(workspace, 'mcp.json');

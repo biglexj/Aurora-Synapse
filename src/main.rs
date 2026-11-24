@@ -2,16 +2,18 @@
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 
-mod ui;
-
-use aurora_synapse_lib::{catalog, config, mcp, peer, platform, theme, updater};
+use aurora_synapse_lib::{
+    features::{catalog, mcp, peer},
+    platform::{self, config},
+    ui::theme,
+};
 use gpui_kit::{
     AppContext, AssetSource, Bounds, SharedString, Size, TitlebarOptions, WindowBounds,
     WindowOptions, point, px, size,
 };
 use std::borrow::Cow;
 use std::sync::Arc;
-use ui::app::SynapseApp;
+use aurora_synapse_lib::ui::app::SynapseApp;
 
 struct SynapseAssets;
 
@@ -83,6 +85,10 @@ const EMBEDDED_ASSETS: &[(&str, &[u8])] = &[
     (
         "assets/icons/pixi-store/icon.webp",
         include_bytes!("../assets/icons/pixi-store/icon.webp"),
+    ),
+    (
+        "icons/biglexj-symbol.svg",
+        include_bytes!("../assets/branding/icons/biglexj-symbol-white.svg"),
     ),
     (
         "assets/icons/aurora/icon.webp",

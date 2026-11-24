@@ -15,21 +15,19 @@ Alcance: describe **la implementación de este repositorio en la rama `main` (Ru
 | Capa | Tecnología |
 |---|---|
 | Aplicación e interfaz | Rust + GPUI (`gpui-kit`) |
-| Temas y tokens | Adaptador nativo (`src/theme.rs`, `src/config.rs`) con los temas **Aurora** (predeterminado, paleta `biglex-app-base.json` `1.0.0`) y **Clásico** (paleta azul previa), dentro del [sistema de diseño de Core](../../Docs/global/design/design_system.md) |
-| Integración de escritorio | Bandeja del sistema (`tray-icon`), bloqueo de instancia única, inicio automático en Windows y persistencia de ventana (`src/platform.rs`) |
-| Puente MCP | Módulo Rust propio (`src/mcp/`) con transporte HTTP loopback y stdio |
-| Pares LAN y QR | Módulo Rust propio (`src/peer.rs`) sobre puerto `49295` |
+| Temas y tokens | Adaptador nativo (`src/ui/theme.rs`, `src/platform/config.rs`) con los temas **Aurora** (predeterminado, paleta `biglex-app-base.json` `1.0.0`) y **Clásico** (paleta azul previa), dentro del [sistema de diseño de Core](../../Docs/global/design/design_system.md) |
+| Integración de escritorio | Bandeja del sistema (`tray-icon`), bloqueo de instancia única, inicio automático en Windows y persistencia de ventana (`src/platform/platform.rs`) |
+| Puente MCP | Módulo Rust propio (`src/features/mcp/`) con transporte HTTP loopback y stdio |
+| Pares LAN y QR | Módulo Rust propio (`src/features/peer/`) sobre puerto `49295` |
 
 ## Mapa del repositorio
 
 | Ruta | Contenido |
 |---|---|
-| `src/main.rs`, `src/lib.rs` | Entrada nativa GPUI, modos CLI (`--mcp-stdio`, `--mcp-http`, `--gallery-pair`), activos incrustados y servicios en segundo plano. |
-| `src/ui/` | Interfaz GPUI: `app.rs` (ventana principal, barra de despacho, filtros, rejilla adaptativa), `mcp_modal.rs`, `settings_modal.rs` (Conexiones/QR, Apariencia, General, Acerca de) y `update_modal.rs`. |
-| `src/catalog.rs`, `src/config.rs`, `src/theme.rs` | Catálogo del ecosistema, clasificador de intención, preferencias persistentes y paletas Aurora/Clásico. |
-| `src/platform.rs`, `src/updater.rs` | Apertura de URL/URI, instancia única, registro de autostart, bandeja del sistema y consulta de lanzamientos en GitHub. |
-| `src/mcp/` | Servidor MCP: protocolo, herramientas, despacho, validación, estado y credenciales de galería. |
-| `src/peer.rs` | Pares del ecosistema para descubrimiento, invitación QR y recepción LAN autenticada. |
+| `src/main.rs`, `src/lib.rs` | Entrada nativa GPUI, modos CLI (`--mcp-stdio`, `--mcp-http`, `--gallery-pair`), activos incrustados, servicios en segundo plano y árbol en 3 capas (`features/`, `platform/`, `ui/`). |
+| `src/features/` | Dominios de negocio: `catalog/` (catálogo, clasificador e intención), `mcp/` (servidor, catálogo/handlers de herramientas, despacho, validación, estado y credenciales de galería), `peer/` (emparejamiento QR y receptor LAN) y `updates/` (comprobador SemVer en GitHub). |
+| `src/platform/` | Configuración local (`config.rs`), adaptadores de sistema/bandeja/instancia única (`platform.rs`) y captura desenfocada para modales (`modal_backdrop.rs`). |
+| `src/ui/` | Interfaz GPUI modular: `app.rs`, `actions.rs`, `theme.rs`, `components/` (`header_dispatch.rs`, `catalog_view.rs`, `widgets.rs`) y `modals/` (`mcp_modal.rs`, `update_modal.rs`, `settings/` con pestañas Conexiones/QR, Apariencia/General y Acerca de). |
 | `assets/` | Iconos de aplicaciones del ecosistema y recursos de marca (`icon.ico`, `icon.webp`, `tray-icon.png`). |
 | `packaging/windows/` | Instalador Inno Setup y su migración. |
 | `scripts/` | Implementación de comandos: `mise-task.ts`, `build/`, `packaging/`, `mcp/`, `sync-icons.ps1`. |
@@ -61,7 +59,7 @@ Otros puertos (`49288` Luna Fetch, `49290` Prisma, `49291` Ely-Tesia, `49292` Ly
 - **Residencia en segundo plano**: cerrar la ventana minimiza a la bandeja del sistema para mantener la escucha reactiva.
 - **Persistencia de ventana**: tamaño y posición guardados en `%LOCALAPPDATA%\Synapse\preferences.json`.
 - **Instancia única**: bloqueo de instancia única en Windows (`acquire_single_instance`), enfocando la ventana existente al relanzar.
-- **Actualizaciones**: consulta de lanzamientos en GitHub (`src/updater.rs`) y diálogo nativo en `src/ui/update_modal.rs`.
+- **Actualizaciones**: consulta de lanzamientos en GitHub (`src/features/updates/mod.rs`) y diálogo nativo en `src/ui/modals/update_modal.rs`.
 
 ## Operación
 

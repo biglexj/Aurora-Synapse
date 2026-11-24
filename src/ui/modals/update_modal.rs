@@ -1,9 +1,9 @@
 //! Diálogo modal de actualización disponible.
 
 use crate::platform;
-use crate::theme::{self, Palette};
+use crate::ui::theme::{self, Palette};
 use crate::ui::{self, app::SynapseApp};
-use crate::updater::{UpdateCheckResult, sanitize_release_notes};
+use crate::features::updates::{UpdateCheckResult, sanitize_release_notes};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, scroll::ScrollableElement};
 use gpui_kit::{
@@ -184,6 +184,7 @@ pub fn render(
         "update-modal-shell",
         p,
         540.0,
+        None,
         move |_, cx| {
             close_backdrop.update(cx, |this, cx| {
                 this.show_update_modal = false;

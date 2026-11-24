@@ -128,6 +128,9 @@ export async function main(args = Bun.argv.slice(2)): Promise<number> {
     } else {
         assertKnownOptions(rest, ["--plan", "--locked", "--release"]);
         const positional = rest.filter((arg) => !arg.startsWith("-"));
+        if (positional.some((arg) => ["tauri", "android"].includes(arg.toLowerCase()))) {
+            throw new Error("La interfaz Tauri y el soporte Android se conservan en la rama v-tauri.");
+        }
         if (positional.length > 0) {
             throw new Error(`La tarea "${action}" no admite argumentos posicionales: ${positional.join(", ")}.`);
         }

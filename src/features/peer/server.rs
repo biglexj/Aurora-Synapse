@@ -1,0 +1,367 @@
+//! Receptor HTTP LAN de Synapse y respuestas para dispositivos emparejados.
+
+use super::pairing::{authorize, claim, digest, linked_remaining, pc_name, state};
+use super::router::{
+    CANONICAL_DISPATCH_ROUTE, LanDecision, LanRequest, LanRoute, PAIRED_PROTOCOL, decide,
+    is_legacy_dispatch_route,
+};
+use serde_json::{Value, json};
+use std::{future::Future, pin::Pin, sync::Arc, time::Duration};
+
+/// Futuro que resuelve la orden de una app ya identificada.
+///
+/// El receptor no conoce las apps: recibe la orden y devuelve el mensaje real
+/// de la capa que sí las conoce. Así el mismo receptor sirve en pruebas con un
+/// despachador falso, sin ejecutar nada del ecosistema.
+pub type DispatchFuture = Pin<Box<dyn Future<Output = Result<String, String>> + Send>>;
+pub type Dispatcher = Arc<dyn Fn(&str, &str) -> DispatchFuture + Send + Sync>;
+pub(super) type GalleryPairFuture = Pin<Box<dyn Future<Output = Result<Value, String>> + Send>>;
+pub(super) type GalleryPairer = Arc<dyn Fn(&str, &str) -> GalleryPairFuture + Send + Sync>;
+
+pub async fn read_request(socket: &mut tokio::net::TcpStream) -> Result<String, String> {
+    use tokio::io::AsyncReadExt;
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let mut bytes = Vec::new();
+        let mut chunk = [0u8; 4096];
+        loop {
+            let count = socket.read(&mut chunk).await.map_err(|e| e.to_string())?;
+            if count == 0 {
+                return Err("Solicitud incompleta".into());
+            }
+            bytes.extend_from_slice(&chunk[..count]);
+            if bytes.len() > 65536 {
+                return Err("Solicitud demasiado grande".into());
+            }
+            if let Some(end) = bytes.windows(4).position(|w| w == b"\r\n\r\n") {
+                let headers =
+                    std::str::from_utf8(&bytes[..end]).map_err(|_| "Cabeceras inválidas")?;
+                let mut length = None;
+                for line in headers.lines().skip(1) {
+                    if let Some((key, value)) = line.split_once(':') {
+                        if key.eq_ignore_ascii_case("transfer-encoding") {
+                            return Err("Codificación no admitida".into());
+                        }
+                        if key.eq_ignore_ascii_case("content-length") {
+                            if length.is_some() {
+                                return Err("Tamaño duplicado".into());
+                            }
+                            length =
+                                Some(value.trim().parse::<usize>().map_err(|_| "Tamaño inválido")?);
+                        }
+                    }
+                }
+                let total = (end + 4)
+                    .checked_add(length.unwrap_or(0))
+                    .filter(|n| *n <= 65536)
+                    .ok_or("Solicitud demasiado grande")?;
+                if bytes.len() >= total {
+                    return String::from_utf8(bytes[..total].to_vec())
+                        .map_err(|_| "Solicitud inválida".into());
+                }
+            }
+        }
+    })
+    .await
+    .map_err(|_| "Solicitud caducada")?
+}
+
+pub(super) async fn pair_gallery_from_invitation(
+    peer: std::net::IpAddr,
+    payload: Value,
+    pairer: &GalleryPairer,
+) -> Result<Value, String> {
+    let fields = payload.as_object().ok_or("Solicitud inválida")?;
+    if fields.len() != 3
+        || !fields
+            .keys()
+            .all(|key| matches!(key.as_str(), "ticket" | "device_name" | "code"))
+    {
+        return Err("Solicitud de galería inválida".into());
+    }
+    let code = payload["code"].as_str().unwrap_or("");
+    if code.len() != 6 || !code.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err("Código de galería inválido".into());
+    }
+    if !crate::features::mcp::devices::local_address(peer) {
+        return Err("El teléfono debe estar en la red local".into());
+    }
+    let claimed = claim(
+        payload["ticket"].as_str().unwrap_or(""),
+        payload["device_name"].as_str().unwrap_or(""),
+    )?;
+    let token = claimed["token"]
+        .as_str()
+        .ok_or("No se pudo autorizar el teléfono")?;
+    // El QR solo permite volver al mismo teléfono y al puerto conocido de Super Galería.
+    let address = format!("http://{}", std::net::SocketAddr::new(peer, 49288));
+    match pairer(&address, code).await {
+        Ok(result) if result["paired"] == true => {
+            if !authorize(Some(&format!("Bearer {token}"))) {
+                return Err("La conexión caducó".into());
+            }
+            Ok(json!({"success": true, "gallery_paired": true, "pc_name": pc_name()}))
+        }
+        result => {
+            if let Ok(mut state) = state().lock() {
+                state.peers.remove(&digest(token));
+            }
+            Err(result
+                .err()
+                .unwrap_or_else(|| "Super Galería no confirmó la autorización".into()))
+        }
+    }
+}
+
+fn reason(status: u16) -> &'static str {
+    match status {
+        200 => "OK",
+        204 => "No Content",
+        400 => "Bad Request",
+        401 => "Unauthorized",
+        403 => "Forbidden",
+        404 => "Not Found",
+        _ => "Response",
+    }
+}
+
+fn split_request(request: &str) -> (&str, &str, &str, &str) {
+    let (head, body) = request.split_once("\r\n\r\n").unwrap_or((request, ""));
+    let mut parts = head.lines().next().unwrap_or("").split_whitespace();
+    (
+        parts.next().unwrap_or(""),
+        parts.next().unwrap_or(""),
+        head,
+        body,
+    )
+}
+
+fn header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
+    head.lines()
+        .skip(1)
+        .filter_map(|line| line.split_once(':'))
+        .find(|(key, _)| key.eq_ignore_ascii_case(name))
+        .map(|(_, value)| value.trim())
+}
+
+pub(super) fn status_body() -> Value {
+    json!({"status": "online", "app": "Synapse", "version": env!("CARGO_PKG_VERSION"), "protocol": "synapse-v1", "paired_protocol": PAIRED_PROTOCOL, "gallery_qr_pairing": true})
+}
+
+fn paired_status_body() -> Value {
+    json!({"success": true, "pc_name": pc_name(), "linked": true, "expires_in": linked_remaining(), "protocol": PAIRED_PROTOCOL})
+}
+
+fn dispatch_arguments(body: &str) -> Result<(String, String), String> {
+    let payload: Value = serde_json::from_str(body).map_err(|_| "Solicitud inválida".to_string())?;
+    // `app`/`url` son los alias que aceptaba el receptor heredado: un cliente
+    // existente con credencial sigue funcionando sin cambiar su cuerpo.
+    let app_id = payload["app_id"]
+        .as_str()
+        .or_else(|| payload["app"].as_str())
+        .unwrap_or("")
+        .trim()
+        .to_string();
+    if app_id.is_empty()
+        || app_id.len() > 64
+        || !app_id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return Err("Falta app_id o no es un identificador válido".into());
+    }
+    let content = payload["content"]
+        .as_str()
+        .or_else(|| payload["url"].as_str())
+        .unwrap_or("")
+        .to_string();
+    if content.len() > 8192 {
+        return Err("El contenido supera el máximo del canal emparejado".into());
+    }
+    Ok((app_id, content))
+}
+
+/// Resultado de una orden hacia una app del PC.
+///
+/// `accepted` significa que el PC recibió la orden y la entregó al sistema; no
+/// acredita que la ventana de la app esté visible (`verified: false`). Un fallo
+/// de la app se devuelve como resultado de la orden, no como fallo de red.
+fn dispatch_body(app_id: &str, legacy: bool, result: Result<String, String>) -> Value {
+    match result {
+        Ok(message) => json!({
+            "success": true, "status": "ok", "message": message, "app_id": app_id,
+            "delivery": "accepted", "verified": false,
+            "canonical_route": CANONICAL_DISPATCH_ROUTE, "deprecated": legacy,
+        }),
+        Err(error) => json!({
+            "success": false, "status": "error", "message": error, "app_id": app_id,
+            "delivery": "rejected", "verified": false,
+            "canonical_route": CANONICAL_DISPATCH_ROUTE, "deprecated": legacy,
+        }),
+    }
+}
+
+async fn respond_text(
+    socket: &mut tokio::net::TcpStream,
+    status: u16,
+    content_type: &str,
+    body: &str,
+    cors: bool,
+) {
+    use tokio::io::AsyncWriteExt;
+    let cors = if cors {
+        "Access-Control-Allow-Origin: *\r\n"
+    } else {
+        ""
+    };
+    let response = format!(
+        "HTTP/1.1 {status} {}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\n{cors}Connection: close\r\n\r\n{body}",
+        reason(status),
+        body.len()
+    );
+    let _ = socket.write_all(response.as_bytes()).await;
+}
+
+async fn respond_json(
+    socket: &mut tokio::net::TcpStream,
+    status: u16,
+    body: Value,
+    cors: bool,
+) {
+    respond_text(socket, status, "application/json", &body.to_string(), cors).await;
+}
+
+/// Sondeo CORS sin efectos. Conserva el contrato que ya usaban los clientes.
+async fn respond_options(socket: &mut tokio::net::TcpStream) {
+    use tokio::io::AsyncWriteExt;
+    let response = "HTTP/1.1 204 No Content\r\nAccess-Control-Allow-Origin: *\r\nAccess-Control-Allow-Methods: GET, POST, OPTIONS\r\nAccess-Control-Allow-Headers: Content-Type, Authorization, *\r\nContent-Length: 0\r\n\r\n";
+    let _ = socket.write_all(response.as_bytes()).await;
+}
+
+/// Atiende el receptor LAN de Synapse.
+///
+/// Cada conexión se decide con [`decide`] y se ejecuta una sola vez. No hay
+/// reintentos ni rutas alternativas: una orden autorizada produce exactamente
+/// una llamada al despachador y un rechazo no produce ninguna.
+pub async fn serve(listener: tokio::net::TcpListener, dispatch: Dispatcher) {
+    let pairer: GalleryPairer = Arc::new(|address, code| {
+        let (address, code) = (address.to_owned(), code.to_owned());
+        Box::pin(async move { crate::features::mcp::gallery::pair(&address, &code).await })
+    });
+    serve_with_gallery(listener, dispatch, pairer).await;
+}
+
+pub(super) async fn serve_with_gallery(
+    listener: tokio::net::TcpListener,
+    dispatch: Dispatcher,
+    pairer: GalleryPairer,
+) {
+    while let Ok((mut socket, address)) = listener.accept().await {
+        let dispatch = Arc::clone(&dispatch);
+        let pairer = Arc::clone(&pairer);
+        tokio::spawn(async move {
+            let Ok(request) = read_request(&mut socket).await else {
+                return;
+            };
+            let (method, path, head, body) = split_request(&request);
+            let decision = decide(LanRequest {
+                method,
+                path,
+                origin: header(head, "origin"),
+                local_peer: crate::features::mcp::devices::local_address(address.ip()),
+                authorization: header(head, "authorization"),
+            });
+            match decision {
+                LanDecision::Reject { status, body } => {
+                    respond_json(&mut socket, status, body, false).await
+                }
+                LanDecision::Allow(LanRoute::Options) => respond_options(&mut socket).await,
+                LanDecision::Allow(LanRoute::Status) => {
+                    respond_json(&mut socket, 200, status_body(), true).await
+                }
+                LanDecision::Allow(LanRoute::PairClaim) => {
+                    let result = serde_json::from_str::<Value>(body)
+                        .map_err(|_| "Solicitud inválida".to_string())
+                        .and_then(|payload| {
+                            claim(
+                                payload["ticket"].as_str().unwrap_or(""),
+                                payload["device_name"].as_str().unwrap_or(""),
+                            )
+                        });
+                    match result {
+                        Ok(body) => respond_json(&mut socket, 200, body, false).await,
+                        Err(error) => {
+                            respond_json(
+                                &mut socket,
+                                400,
+                                json!({"success": false, "error": error}),
+                                false,
+                            )
+                            .await
+                        }
+                    }
+                }
+                LanDecision::Allow(LanRoute::PairedStatus) => {
+                    respond_json(&mut socket, 200, paired_status_body(), false).await
+                }
+                LanDecision::Allow(LanRoute::GalleryPair) => {
+                    let result = match serde_json::from_str::<Value>(body) {
+                        Ok(payload) => {
+                            pair_gallery_from_invitation(address.ip(), payload, &pairer).await
+                        }
+                        Err(_) => Err("Solicitud inválida".into()),
+                    };
+                    match result {
+                        Ok(body) => respond_json(&mut socket, 200, body, false).await,
+                        Err(error) => {
+                            respond_json(
+                                &mut socket,
+                                400,
+                                json!({"success": false, "error": error}),
+                                false,
+                            )
+                            .await
+                        }
+                    }
+                }
+                LanDecision::Allow(LanRoute::Dispatch) => {
+                    let legacy = is_legacy_dispatch_route(path);
+                    match dispatch_arguments(body) {
+                        Ok((app_id, content)) => {
+                            let result = dispatch(&app_id, &content).await;
+                            respond_json(
+                                &mut socket,
+                                200,
+                                dispatch_body(&app_id, legacy, result),
+                                true,
+                            )
+                            .await;
+                        }
+                        // La orden está mal formada: es un error del cliente, no
+                        // un resultado de la app. No se llamó al despachador.
+                        Err(error) => {
+                            respond_json(
+                                &mut socket,
+                                400,
+                                json!({
+                                    "success": false, "status": "error", "error": error,
+                                    "delivery": "rejected", "canonical_route": CANONICAL_DISPATCH_ROUTE,
+                                }),
+                                true,
+                            )
+                            .await
+                        }
+                    }
+                }
+                LanDecision::Allow(LanRoute::Unknown) => {
+                    respond_json(
+                        &mut socket,
+                        404,
+                        json!({"success": false, "error": "Ruta desconocida"}),
+                        false,
+                    )
+                    .await
+                }
+            }
+        });
+    }
+}

@@ -8,7 +8,7 @@
   ],
   "mcpServers": {
     "aurora-synapse": {
-      "command": "D:/Proyectos/biglexj/Aurora-Synapse/src-tauri/target/debug/aurora-synapse.exe",
+      "command": "D:/Proyectos/biglexj/Aurora-Synapse/target/debug/aurora-synapse.exe",
       "args": ["--mcp-stdio"],
       "env": {}
     }

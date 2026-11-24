@@ -19,7 +19,5 @@ temp/
 *.sln
 *.sw?
 
-# Release artifacts & legacy JS deps
+# Release artifacts
 release/
-node_modules/
-dist/

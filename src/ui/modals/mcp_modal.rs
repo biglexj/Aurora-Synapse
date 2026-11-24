@@ -1,7 +1,7 @@
 //! Panel modal de estado del puente MCP (Servidor, Aplicaciones/Herramientas, Agentes).
 
-use crate::mcp::status::McpServerStatus;
-use crate::theme::{self, Palette};
+use crate::features::mcp::status::McpServerStatus;
+use crate::ui::theme::{self, Palette};
 use crate::ui::{self, app::SynapseApp};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, scroll::ScrollableElement};
@@ -364,6 +364,7 @@ pub fn render(app: &SynapseApp, p: Palette, cx: &mut Context<SynapseApp>) -> gpu
         "mcp-modal-shell",
         p,
         660.0,
+        None,
         move |_, cx| {
             close_backdrop.update(cx, |this, cx| {
                 this.mcp.open = false;

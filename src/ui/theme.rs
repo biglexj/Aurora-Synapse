@@ -3,7 +3,7 @@
 //! Implementa la paleta compartida `biglex-app-base.json` v1.0.0 según
 //! `Docs/global/design/app-colors.md` y preserva la paleta previa Clásico.
 
-use crate::config::{ThemeFamily, ThemeMode};
+use crate::platform::config::{ThemeFamily, ThemeMode};
 use gpui_kit::{App, Hsla, Window, WindowAppearance, rgb};
 
 pub fn hex(valor: u32) -> Hsla {

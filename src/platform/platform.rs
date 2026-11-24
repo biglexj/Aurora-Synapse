@@ -68,7 +68,7 @@ pub fn hwnd_from_window(_window: &Window) -> Option<isize> {
 #[cfg(windows)]
 pub fn set_window_visible(hwnd: isize, visible: bool) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        SW_HIDE, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow, IsIconic,
+        IsIconic, SW_HIDE, SW_RESTORE, SW_SHOW, SetForegroundWindow, ShowWindow,
     };
     if hwnd == 0 {
         return;
@@ -364,9 +364,9 @@ pub fn poll_tray_action(handle: &TrayHandle) -> Option<TrayAction> {
     None
 }
 
-pub fn save_window_bounds(prefs: &mut crate::config::Preferences, window: &Window) {
+pub fn save_window_bounds(prefs: &mut crate::platform::config::Preferences, window: &Window) {
     let b = window.bounds();
-    prefs.window_bounds = Some(crate::config::SavedWindowBounds {
+    prefs.window_bounds = Some(crate::platform::config::SavedWindowBounds {
         x: f32::from(b.origin.x),
         y: f32::from(b.origin.y),
         width: f32::from(b.size.width),

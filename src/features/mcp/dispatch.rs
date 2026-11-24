@@ -68,7 +68,7 @@ pub fn build_envelope(target_app: &str, action: &str, payload: Value) -> Value {
         "source_app": MCP_SOURCE_APP,
         "target_app": target_app,
         "action": action,
-        "timestamp_utc": crate::mcp::protocol::iso8601_utc(SystemTime::now()),
+        "timestamp_utc": crate::features::mcp::protocol::iso8601_utc(SystemTime::now()),
         "idempotency_key": idempotency_key(),
         "payload": payload,
     })

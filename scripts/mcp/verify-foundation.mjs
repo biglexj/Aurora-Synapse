@@ -17,7 +17,7 @@ import { randomBytes } from 'node:crypto';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const binary = process.env.AURORA_SYNAPSE_BIN
   ? resolve(process.env.AURORA_SYNAPSE_BIN)
-  : resolve(root, 'src-tauri/target/debug/aurora-synapse.exe');
+  : resolve(root, 'target/debug/aurora-synapse.exe');
 const allocator = createServer();
 await new Promise(done => allocator.listen(0, '127.0.0.1', done));
 const port = allocator.address().port;
