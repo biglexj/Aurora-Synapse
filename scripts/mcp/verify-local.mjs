@@ -10,8 +10,8 @@ import { createServer } from 'node:net';
 import assert from 'node:assert/strict';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const binary = resolve(root, 'target/debug/aurora-synapse.exe');
-const outputDir = await mkdtemp(join(tmpdir(), 'aurora-synapse-mcp-'));
+const binary = resolve(root, 'target/debug/synapse.exe');
+const outputDir = await mkdtemp(join(tmpdir(), 'synapse-mcp-'));
 const allocator = createServer();
 await new Promise((done) => allocator.listen(0, '127.0.0.1', done));
 const port = allocator.address().port;
@@ -54,7 +54,7 @@ try {
   }
   assert.ok(ready, 'El servidor no arrancó');
   const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'synapse-local-verification', version: '1' } });
-  assert.equal(init.serverInfo.name, 'aurora-synapse');
+  assert.equal(init.serverInfo.name, 'synapse');
   const notification = await fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json', 'Mcp-Session-Id': session }, body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) });
   assert.equal(notification.status, 202);
   const catalog = await rpc('tools/list');

@@ -1,30 +1,39 @@
-# ⚡ Aurora Synapse v1.0.1 — Instalador modernizado e Integración DaVinci Flow MCP
+# ⚡ Synapse v2.0.0 — Edición nativa en Rust + GPUI y Android Compose
 
-**Aurora Synapse 1.0.1** moderniza el instalador oficial de Windows con la plantilla nativa de Biglex en Inno Setup e incorpora **DaVinci Flow** al puente universal MCP, permitiendo la automatización de DaVinci Resolve y la descarga organizada de medios mediante Luna Fetch.
+**Synapse 2.0.0** consolida el salto a una arquitectura 100 % nativa en **Rust + GPUI** para Windows y **Kotlin + Jetpack Compose** para Android, incorporando monitor y audio bidireccional de ultra baja latencia, monitor virtual offline, cámara web remota, portapapeles universal y puente **MCP / LAN**.
+
+---
+
+### Capturas de pantalla (PC v2.0.0)
+
+| Apps y Sinergias | Ajustes · Pantalla y Audio |
+| :---: | :---: |
+| ![Apps y Sinergias](https://raw.githubusercontent.com/biglexj/Aurora-Synapse/v2.0.0/docs/screenshots/apps_light.png) | ![Ajustes Pantalla y Audio](https://raw.githubusercontent.com/biglexj/Aurora-Synapse/v2.0.0/docs/screenshots/settings_screen_audio.png) |
+
+| Ajustes · Conexiones | Ajustes · Puente MCP |
+| :---: | :---: |
+| ![Ajustes Conexiones](https://raw.githubusercontent.com/biglexj/Aurora-Synapse/v2.0.0/docs/screenshots/settings_connections.png) | ![Ajustes MCP](https://raw.githubusercontent.com/biglexj/Aurora-Synapse/v2.0.0/docs/screenshots/settings_mcp.png) |
 
 ---
 
 ### Novedades destacadas
 
-- **Integración con DaVinci Flow (MCP):** Expone 7 herramientas nativas sobre stdio para interactuar con DaVinci Resolve (inspección de estado, captura de subtítulos, catálogo de plantillas, inserción de títulos nativos, efectos Fusion animados y subtitulado).
-- **Descarga e importación con Luna Fetch:** Permite descargar medios (video o música) desde cualquier enlace e importarlos automáticamente clasificados en el Media Pool de DaVinci Resolve (`Videos` y `Música`).
-- **Instalador de Windows modernizado (Inno Setup):** Pantalla única de bienvenida con ruta editable, esquinas nativas de Windows 11, detección de tema claro/oscuro e instalación por usuario sin elevación ni instalaciones paralelas.
-- **Build verificado y candado anti-obsolescencia:** El empaquetador comprueba que el ejecutable generado sea estrictamente más reciente que el código fuente y que `dist/`, evitando publicar binarios desactualizados.
-- **Coherencia de versión en todo el ecosistema:** Versión 1.0.1 unificada en la interfaz (*Acerca de*), el actualizador automático y el endpoint de estado HTTP (`GET /status`).
+- **Rediseño integral en PC y Android:**
+  - **PC (`Rust + GPUI`):** **Inicio** con galería **Imágenes** del teléfono a la izquierda (Super Galería o ADB), **Portapapeles universal** (30 %) y **Cámara web** (70 %) a la derecha; **Ajustes** a ancho completo con cabecera fija y distribución en 2 columnas (`General`, `Conexiones`, `Pantalla y Audio`, `MCP`), alturas uniformes de botones y etiquetas, y copia rápida del código de vinculación en un clic.
+  - **Android (`Kotlin + Jetpack Compose`):** barra flotante simple en **Apps** para pegar enlaces o buscar mientras las tarjetas se deslizan por debajo, giro automático a horizontal al expandir el monitor, y temas **Aurora**, **Clásico** y **Dinámico** (Material You).
+- **Monitor PC → Teléfono por hardware (USB y Wi-Fi):** H.264 nativo (`h264_amf`, `h264_nvenc`, `h264_mf` sin parpadeo por filler `NAL 12`), túnel USB `adb reverse` automático, prevención de suspensión durante la sesión, multitouch, teclado remoto automático, PiP y barra flotante minimizable al borde.
+- **Monitor virtual 100 % offline y pre-inicio de sesión:** Driver IddCx firmado (`MttVDD`) que adapta la pantalla virtual a la resolución nativa del teléfono y servicio opcional `SynapsePreLogin` para ver y desbloquear Windows antes de iniciar sesión.
+- **Cámara del teléfono como webcam del PC:** Video en vivo 720p/1080p a 30 fps sobre `SYNV`, cambio remoto directo entre cámara **Trasera** y **Frontal** desde el PC, vista previa optimizada (caché de sonda DirectShow, refresco de 33 ms y buffers YUV reutilizados) y soporte de cámara virtual en Windows (`UnityCapture`).
+- **Portapapeles universal bidireccional (texto e imágenes):** Sincronización automática PC ↔ teléfono sobre `SYNC` (Wi-Fi y USB) para texto e imágenes/capturas hasta 8 MiB, detección mejorada de capturas en Android 14+ (`ScreenCaptureCallback`), reintentos escalonados, prevención de eco y soporte para compartir imágenes directamente al portapapeles del PC.
+- **Audio bidireccional y micrófono automático:** Escucha el PC en el móvil (WASAPI Loopback 48 kHz) y usa el teléfono como micrófono de Windows con cambio y restauración automática del dispositivo predeterminado (`IPolicyConfig`).
+- **Inicio silencioso y puente MCP / LAN:** Arranque automático en segundo plano (`--autostart`) sin abrir ventana, escuchando en `49295` (LAN), `49296` (MCP con 27 herramientas) y `49297` (monitor/stream/cámara/portapapeles).
 
 ---
 
-### Distribución
+### Descarga e integridad
 
-- **Windows x64:** `Aurora-Synapse-v1.0.1-Setup.exe` (Inno Setup, carpeta `release/`). Instalación por usuario, sin elevación.
-- **Android:** `Aurora-Synapse-v1.0.1.apk` (APK autónomo optimizado para arquitectura ARM64).
-- **Integridad:** `SHA256SUMS.txt` con las sumas SHA-256 de los artefactos oficiales. Verificar con `sha256sum -c SHA256SUMS.txt`.
+- **Windows x64:** `Synapse-Setup-2.0.0.exe` (instalador Inno Setup por usuario, sin elevación).
+- **Android (ARM64):** `Synapse-2.0.0.apk`.
+- **Integridad:** `SHA256SUMS.txt` con las sumas SHA-256 oficiales (`sha256sum -c SHA256SUMS.txt`).
 
-> Requiere **WebView2 Runtime** en Windows. Si existía una instalación previa, consultar [`packaging/windows/MIGRATION.md`](packaging/windows/MIGRATION.md).
-
----
-
-### Soporte
-
-- **Sitio oficial:** https://www.biglexj.com/
-- **GitHub:** https://github.com/biglexj
+> La edición heredada (Tauri v2 + React) permanece congelada en la rama `v-tauri`.

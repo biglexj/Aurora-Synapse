@@ -21,3 +21,14 @@ temp/
 
 # Release artifacts
 release/
+
+# Android Gradle / build / local SDK
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/*.iml
+
+# Pre-downloaded third-party VB-Cable installer cache
+scripts/driver/x64/

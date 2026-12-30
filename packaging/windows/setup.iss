@@ -42,7 +42,7 @@ DisableDirPage=yes
 DisableProgramGroupPage=yes
 DisableReadyPage=yes
 OutputDir=..\..\release
-OutputBaseFilename=Aurora-Synapse-v{#MyAppVersion}-Setup
+OutputBaseFilename=Synapse-Setup-{#MyAppVersion}
 SetupIconFile={#MyAppIcon}
 UninstallDisplayIcon={app}\{#MyAppExe}
 UninstallDisplayName={#MyAppName}
@@ -90,11 +90,28 @@ spanish.ClickFinish=Pulsa Finalizar para cerrar el instalador.
 [CustomMessages]
 spanish.RunApp=Ejecutar {#MyAppName}
 
+[InstallDelete]
+Type: files; Name: "{app}\aurora-synapse.exe"
+
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueName: "Aurora Synapse"; Flags: deletevalue
+
 [Files]
 ; Extraído explícitamente por la UI; al principio para evitar descomprimir payload solid.
 Source: "{#MyAppIcon}"; Flags: dontcopy
 ; Payload real: el ejecutable nativo compilado por cargo build --release (Rust + GPUI).
-Source: "..\..\target\release\aurora-synapse.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\..\target\release\synapse.exe"; DestDir: "{app}"; Flags: ignoreversion
+; Script instalador del cable virtual dedicado "Synapse" / "Synapse Microphone".
+Source: "..\..\scripts\driver\install-synapse-audio.ps1"; DestDir: "{app}\driver"; Flags: ignoreversion
+Source: "..\..\scripts\driver\Instalar-Synapse-Audio.bat"; DestDir: "{app}\driver"; Flags: ignoreversion
+; Monitor virtual offline firmado (IddCx / MttVDD) para operar sin monitor físico ni internet.
+Source: "..\..\scripts\driver\install-synapse-display.ps1"; DestDir: "{app}\driver"; Flags: ignoreversion
+Source: "..\..\scripts\driver\Instalar-Synapse-Monitor.bat"; DestDir: "{app}\driver"; Flags: ignoreversion
+Source: "..\..\scripts\driver\vdd\*"; DestDir: "{app}\driver\vdd"; Flags: ignoreversion recursesubdirs createallsubdirs
+; Script instalador del filtro ligero de cámara virtual para usar el móvil como webcam del PC.
+Source: "..\..\scripts\driver\install-synapse-webcam.ps1"; DestDir: "{app}\driver"; Flags: ignoreversion
+; Servicio opcional de Windows para ver y desbloquear la pantalla de inicio de sesión antes del login.
+Source: "..\..\scripts\driver\install-synapse-prelogin.ps1"; DestDir: "{app}\driver"; Flags: ignoreversion
 
 #ifndef MyTemplatePreview
 [Icons]

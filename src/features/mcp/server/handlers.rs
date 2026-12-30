@@ -86,7 +86,7 @@ pub async fn handle_request(
                     "resources": { "listChanged": false, "subscribe": false }
                 },
                 "serverInfo": {
-                    "name": "aurora-synapse",
+                    "name": "synapse",
                     "version": env!("CARGO_PKG_VERSION"),
                     "title": "Synapse — Puente MCP del ecosistema"
                 },

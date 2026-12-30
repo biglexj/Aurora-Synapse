@@ -191,15 +191,18 @@ impl SynapseApp {
         match peer::create() {
             Ok(val) => {
                 let svg = val["svg"].as_str().unwrap_or_default().to_string();
+                let code = val["code"].as_str().map(str::to_string);
                 let addr = val["address"].as_str().map(str::to_string);
                 let exp = val["expires_in"].as_u64().unwrap_or(90);
+
+                self.settings.qr_code = code;
+                self.settings.qr_address = addr;
+                self.settings.qr_expires_in = exp;
 
                 let img_data = Image::from_bytes(ImageFormat::Svg, svg.into_bytes());
                 match img_data.to_image_data(cx.svg_renderer()) {
                     Ok(render_img) => {
                         self.settings.qr_image = Some(render_img);
-                        self.settings.qr_address = addr;
-                        self.settings.qr_expires_in = exp;
                     }
                     Err(err) => {
                         self.settings.qr_error =
@@ -218,9 +221,18 @@ impl SynapseApp {
     pub fn cancel_pc_qr(&mut self, cx: &mut Context<Self>) {
         peer::cancel();
         self.settings.qr_image = None;
+        self.settings.qr_code = None;
+        self.settings.qr_show_image = false;
         self.settings.qr_address = None;
         self.settings.qr_expires_in = 0;
         self.settings.qr_error = None;
+        cx.notify();
+    }
+
+    pub fn revoke_paired_devices(&mut self, cx: &mut Context<Self>) {
+        peer::revoke_all();
+        self.settings.qr_connected_device = None;
+        self.show_toast("Dispositivos vinculados revocados.", StatusTone::Info, cx);
         cx.notify();
     }
 
@@ -310,6 +322,7 @@ impl SynapseApp {
                 this.is_checking_updates = false;
                 match res {
                     Ok(Ok(update)) if update.available => {
+                        this.about.open = false;
                         this.settings.open = false;
                         this.pending_update = Some(update);
                         this.update_status = UpdateCheckStatus::Available;
@@ -320,28 +333,13 @@ impl SynapseApp {
                     }
                     Ok(Ok(_)) => {
                         this.update_status = UpdateCheckStatus::UpToDate;
-                        this.show_toast(
-                            "No se han encontrado actualizaciones",
-                            StatusTone::Success,
-                            cx,
-                        );
                     }
                     Ok(Err(err)) => {
                         this.update_status = UpdateCheckStatus::Error(err);
-                        this.show_toast(
-                            "No se pudo comprobar actualizaciones. Revisa tu conexión.",
-                            StatusTone::Warning,
-                            cx,
-                        );
                     }
                     Err(_) => {
                         this.update_status = UpdateCheckStatus::Error(
                             "No se pudo completar la consulta de actualizaciones.".into(),
-                        );
-                        this.show_toast(
-                            "No se pudo comprobar actualizaciones. Revisa tu conexión.",
-                            StatusTone::Warning,
-                            cx,
                         );
                     }
                 }

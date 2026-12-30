@@ -1,5 +1,6 @@
 //! Vista principal y controlador de estado de Synapse en GPUI.
 
+use crate::features::updates::APP_CURRENT_VERSION;
 use crate::ui::app::SynapseApp;
 use crate::ui::modals::settings::SettingsTab;
 use crate::ui::theme::{self, Palette};
@@ -14,12 +15,21 @@ use gpui_kit::{
 };
 
 impl SynapseApp {
+    #[allow(dead_code)]
     pub(crate) fn render_header(&self, p: Palette, cx: &mut Context<Self>) -> gpui_kit::Div {
         let view = cx.entity().clone();
+        let screen_entity = view.clone();
         let mcp_entity = view.clone();
         let about_entity = view.clone();
         let settings_entity = view.clone();
         let upd_entity = view;
+
+        let active_mirrors = self.screen.active_sessions.len();
+        let screen_label = if active_mirrors > 0 {
+            format!("Pantalla ({active_mirrors})")
+        } else {
+            "Pantalla".to_string()
+        };
 
         div()
             .w_full()
@@ -56,10 +66,29 @@ impl SynapseApp {
                             )
                             .child(
                                 div()
-                                    .text_lg()
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(theme::hex(p.foreground))
-                                    .child("Synapse"),
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(8.0))
+                                    .child(
+                                        div()
+                                            .text_lg()
+                                            .font_weight(FontWeight::BOLD)
+                                            .text_color(theme::hex(p.foreground))
+                                            .child("Synapse"),
+                                    )
+                                    .child(
+                                        div()
+                                            .px(px(7.0))
+                                            .py(px(1.5))
+                                            .rounded_full()
+                                            .bg(theme::hex(p.background))
+                                            .border_1()
+                                            .border_color(theme::hex(p.border_subtle))
+                                            .text_xs()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(theme::hex(p.muted))
+                                            .child(format!("v{APP_CURRENT_VERSION}")),
+                                    ),
                             )
                             .child(
                                 div()
@@ -82,8 +111,9 @@ impl SynapseApp {
                                 p,
                                 format!("v{} disponible", upd.latest_version),
                             )
-                            .on_click(move |_, _, cx| {
+                            .on_click(move |_, window, cx| {
                                 e.update(cx, |this, cx| {
+                                    this.capture_modal_backdrop_if_opening(window, cx);
                                     this.show_update_modal = true;
                                     cx.notify();
                                 });
@@ -91,14 +121,37 @@ impl SynapseApp {
                         )
                     })
                     .child(
+                        ui::secondary_btn("header-screen-btn", p, screen_label)
+                            .child(
+                                Icon::new(IconName::Smartphone)
+                                    .size(px(14.0))
+                                    .text_color(theme::hex(p.accent_foreground)),
+                            )
+                            .on_click(move |_, window, cx| {
+                                screen_entity.update(cx, |this, cx| {
+                                    this.capture_modal_backdrop_if_opening(window, cx);
+                                    this.mcp.open = false;
+                                    this.about.open = false;
+                                    this.settings.open = false;
+                                    this.screen.open = true;
+                                    this.refresh_screen_devices(cx);
+                                    cx.notify();
+                                });
+                            }),
+                    )
+                    .child(
                         ui::secondary_btn("header-mcp-btn", p, "MCP")
                             .child(
                                 Icon::new(IconName::Plug)
                                     .size(px(14.0))
                                     .text_color(theme::hex(p.accent_foreground)),
                             )
-                            .on_click(move |_, _, cx| {
+                            .on_click(move |_, window, cx| {
                                 mcp_entity.update(cx, |this, cx| {
+                                    this.capture_modal_backdrop_if_opening(window, cx);
+                                    this.screen.open = false;
+                                    this.about.open = false;
+                                    this.settings.open = false;
                                     this.mcp.open = true;
                                     this.refresh_mcp_status(cx);
                                     cx.notify();
@@ -108,11 +161,13 @@ impl SynapseApp {
                     .child(
                         ui::icon_btn("header-about-btn", p, IconName::Info).on_click(
                             move |_, window, cx| {
-                                let backdrop = crate::platform::modal_backdrop::capture(window);
                                 about_entity.update(cx, |this, cx| {
-                                    this.modal_backdrop = backdrop;
-                                    this.settings.tab = SettingsTab::About;
-                                    this.settings.open = true;
+                                    this.capture_modal_backdrop_if_opening(window, cx);
+                                    this.screen.open = false;
+                                    this.settings.open = false;
+                                    this.mcp.open = false;
+                                    this.about.license_expanded = false;
+                                    this.about.open = true;
                                     cx.notify();
                                 });
                             },
@@ -121,9 +176,11 @@ impl SynapseApp {
                     .child(
                         ui::icon_btn("header-settings-btn", p, IconName::Settings).on_click(
                             move |_, window, cx| {
-                                let backdrop = crate::platform::modal_backdrop::capture(window);
                                 settings_entity.update(cx, |this, cx| {
-                                    this.modal_backdrop = backdrop;
+                                    this.capture_modal_backdrop_if_opening(window, cx);
+                                    this.screen.open = false;
+                                    this.about.open = false;
+                                    this.mcp.open = false;
                                     this.settings.open = true;
                                     if this.settings.tab == SettingsTab::Connections {
                                         this.refresh_gallery_state(cx);

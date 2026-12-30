@@ -2,8 +2,8 @@ use crate::ui::theme::{self, Palette};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Icon;
 use gpui_kit::{
-    AnyElement, Div, InteractiveElement, MouseButton, ParentElement, SharedString, Stateful,
-    StatefulInteractiveElement, Styled, div, px,
+    AnyElement, Div, InteractiveElement, ObjectFit, ParentElement, RenderImage, SharedString,
+    Stateful, StatefulInteractiveElement, Styled, StyledImage, div, px,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -35,18 +35,24 @@ impl StatusTone {
 }
 
 pub fn badge_chip(label: impl Into<SharedString>, bg: u32, fg: u32, border: Option<u32>) -> Div {
-    let mut el = div()
-        .px(px(8.0))
-        .py(px(3.0))
+    let border_color = match border {
+        Some(b) => theme::hexa(b, 0.45),
+        None => theme::hexa(bg, 0.0),
+    };
+    div()
+        .px(px(10.0))
+        .py(px(5.0))
         .rounded(px(999.0))
         .bg(theme::hexa(bg, 0.16))
+        .border_1()
+        .border_color(border_color)
         .text_color(theme::hex(fg))
         .text_xs()
-        .font_weight(gpui_kit::FontWeight::SEMIBOLD);
-    if let Some(b) = border {
-        el = el.border_1().border_color(theme::hexa(b, 0.45));
-    }
-    el.child(label.into())
+        .font_weight(gpui_kit::FontWeight::SEMIBOLD)
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(label.into())
 }
 
 pub fn icon_btn(
@@ -57,8 +63,8 @@ pub fn icon_btn(
     use gpui_kit::InteractiveElement;
     div()
         .id(id.into())
-        .size(px(36.0))
-        .rounded(px(10.0))
+        .size(px(30.0))
+        .rounded(px(9.0))
         .bg(theme::hex(p.surface))
         .border_1()
         .border_color(theme::hex(p.border_subtle))
@@ -71,7 +77,7 @@ pub fn icon_btn(
                 .border_color(theme::hex(p.control_border))
         })
         .active(move |s| s.bg(theme::hex(p.surface_pressed)))
-        .child(Icon::new(icon).size(px(16.0)).text_color(theme::hex(p.foreground)))
+        .child(Icon::new(icon).size(px(15.0)).text_color(theme::hex(p.foreground)))
 }
 
 pub fn secondary_btn(
@@ -83,13 +89,13 @@ pub fn secondary_btn(
     div()
         .id(id.into())
         .px(px(12.0))
-        .py(px(7.0))
+        .py(px(5.0))
         .rounded(px(9.0))
         .bg(theme::hex(p.surface))
         .border_1()
         .border_color(theme::hex(p.control_border))
         .text_color(theme::hex(p.foreground))
-        .text_sm()
+        .text_xs()
         .font_weight(gpui_kit::FontWeight::MEDIUM)
         .cursor_pointer()
         .flex()
@@ -110,19 +116,27 @@ pub fn primary_btn(
     div()
         .id(id.into())
         .px(px(14.0))
-        .py(px(8.0))
+        .py(px(5.0))
         .rounded(px(9.0))
         .bg(theme::hex(p.accent))
+        .border_1()
+        .border_color(theme::hex(p.accent))
         .text_color(theme::hex(p.on_accent))
-        .text_sm()
+        .text_xs()
         .font_weight(gpui_kit::FontWeight::SEMIBOLD)
         .cursor_pointer()
         .flex()
         .items_center()
         .justify_center()
         .gap(px(6.0))
-        .hover(move |s| s.bg(theme::hex(p.accent_hover)))
-        .active(move |s| s.bg(theme::hex(p.accent_pressed)))
+        .hover(move |s| {
+            s.bg(theme::hex(p.accent_hover))
+                .border_color(theme::hex(p.accent_hover))
+        })
+        .active(move |s| {
+            s.bg(theme::hex(p.accent_pressed))
+                .border_color(theme::hex(p.accent_pressed))
+        })
         .child(label.into())
 }
 
@@ -130,36 +144,51 @@ pub fn modal_shell(
     id: &'static str,
     p: Palette,
     width_px: f32,
-    backdrop: Option<&std::sync::Arc<gpui_kit::Image>>,
+    viewport: gpui_kit::Size<gpui_kit::Pixels>,
+    backdrop: Option<&std::sync::Arc<RenderImage>>,
     on_close: impl Fn(&mut gpui_kit::Window, &mut gpui_kit::App) + 'static,
     body: AnyElement,
 ) -> Stateful<Div> {
+    let card_w = (viewport.width - px(48.0)).max(px(1.0)).min(px(width_px));
+    let card_max_h = (viewport.height - px(40.0)).max(px(120.0));
     div()
         .id(id)
         .absolute()
         .inset_0()
-        .children(backdrop.map(|img| {
-            gpui_kit::img(img.clone())
-                .absolute()
-                .inset_0()
-                .size_full()
-        }))
+        .occlude()
         .child(
             div()
                 .absolute()
                 .inset_0()
-                .bg(theme::hexa(p.background, 0.70)),
+                .overflow_hidden()
+                .children(backdrop.cloned().map(|img| {
+                    gpui_kit::img(img)
+                        .absolute()
+                        .inset_0()
+                        .size_full()
+                        .object_fit(ObjectFit::Cover)
+                }))
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .bg(theme::hexa(p.background, 0.70)),
+                ),
         )
         .flex()
         .items_center()
         .justify_center()
         .p(px(20.0))
-        .on_mouse_down(MouseButton::Left, move |_, window, cx| on_close(window, cx))
+        .on_click(move |_, window, cx| {
+            cx.stop_propagation();
+            on_close(window, cx);
+        })
         .child(
             div()
-                .w(px(width_px))
+                .id(SharedString::from(format!("{id}-card")))
+                .w(card_w)
                 .max_w_full()
-                .max_h(px(680.0))
+                .max_h(card_max_h)
                 .rounded(px(16.0))
                 .bg(theme::hex(p.surface_raised))
                 .border_1()
@@ -167,7 +196,8 @@ pub fn modal_shell(
                 .overflow_hidden()
                 .flex()
                 .flex_col()
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .occlude()
+                .on_click(|_, _, cx| cx.stop_propagation())
                 .child(body),
         )
 }
@@ -203,8 +233,8 @@ pub fn pill_chip(
     use gpui_kit::InteractiveElement;
     let mut el = div()
         .id(id.into())
-        .px(px(11.0))
-        .py(px(6.0))
+        .px(px(12.0))
+        .py(px(5.0))
         .rounded(px(999.0))
         .text_xs()
         .font_weight(if active {

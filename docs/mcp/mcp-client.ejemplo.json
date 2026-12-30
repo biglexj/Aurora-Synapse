@@ -1,14 +1,14 @@
 {
   "_comentario": [
-    "Configuración de ejemplo para registrar el puente MCP de Aurora Synapse",
+    "Configuración de ejemplo para registrar el puente MCP de Synapse",
     "como servidor MCP en un cliente de agente. No contiene secretos:",
-    "si el proceso se arranca con AURORA_SYNAPSE_MCP_KEY, el cliente debe",
+    "si el proceso se arranca con SYNAPSE_MCP_KEY (o AURORA_SYNAPSE_MCP_KEY), el cliente debe",
     "añadir el encabezado Authorization: Bearer <clave> por su cuenta.",
-    "Sustituye la ruta por la absolute real del binario compilado."
+    "Sustituye la ruta por la absoluta real del binario compilado."
   ],
   "mcpServers": {
-    "aurora-synapse": {
-      "command": "D:/Proyectos/biglexj/Aurora-Synapse/target/debug/aurora-synapse.exe",
+    "synapse": {
+      "command": "D:/Proyectos/biglexj/Synapse/target/debug/synapse.exe",
       "args": ["--mcp-stdio"],
       "env": {}
     }

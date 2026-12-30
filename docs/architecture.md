@@ -25,9 +25,10 @@ Alcance: describe **la implementación de este repositorio en la rama `main` (Ru
 | Ruta | Contenido |
 |---|---|
 | `src/main.rs`, `src/lib.rs` | Entrada nativa GPUI, modos CLI (`--mcp-stdio`, `--mcp-http`, `--gallery-pair`), activos incrustados, servicios en segundo plano y árbol en 3 capas (`features/`, `platform/`, `ui/`). |
-| `src/features/` | Dominios de negocio: `catalog/` (catálogo, clasificador e intención), `mcp/` (servidor, catálogo/handlers de herramientas, despacho, validación, estado y credenciales de galería), `peer/` (emparejamiento QR y receptor LAN) y `updates/` (comprobador SemVer en GitHub). |
+| `src/features/` | Dominios de negocio: `catalog/` (catálogo, clasificador e intención), `mcp/` (servidor, catálogo/handlers de herramientas, despacho, validación, estado, beacon UDP `49289` y credenciales de galería), `peer/` (emparejamiento QR y receptor LAN), `screen/` (reflejo `scrcpy` + ADB USB/Wi-Fi y servidor PC → Teléfono DXGI/H.264 `49297`) y `updates/` (comprobador SemVer en GitHub). |
 | `src/platform/` | Configuración local (`config.rs`), adaptadores de sistema/bandeja/instancia única (`platform.rs`) y captura desenfocada para modales (`modal_backdrop.rs`). |
-| `src/ui/` | Interfaz GPUI modular: `app.rs`, `actions.rs`, `theme.rs`, `components/` (`header_dispatch.rs`, `catalog_view.rs`, `widgets.rs`) y `modals/` (`mcp_modal.rs`, `update_modal.rs`, `settings/` con pestañas Conexiones/QR, Apariencia/General y Acerca de). |
+| `src/ui/` | Interfaz GPUI modular: `app.rs`, `actions.rs`, `screen_actions.rs`, `theme.rs`, `components/` (`header_dispatch.rs`, `catalog_view.rs`, `widgets.rs`) y `modals/` (`about_modal.rs`, `mcp_modal.rs`, `screen_modal.rs`, `update_modal.rs` y `settings/` con pestañas Conexiones, Apariencia y General). |
+| `android/` | Aplicación móvil nativa Kotlin + Jetpack Compose (`com.biglexj.synapse`): `Share Sheet`, descubrimiento UDP `49289`, vinculación QR/LAN con `AndroidKeyStore`, temas Aurora/Clásico y receptor H.264 `MediaCodec` sobre TCP `49297` (`SYN-200`). |
 | `assets/` | Iconos de aplicaciones del ecosistema y recursos de marca (`icon.ico`, `icon.webp`, `tray-icon.png`). |
 | `packaging/windows/` | Instalador Inno Setup y su migración. |
 | `scripts/` | Implementación de comandos: `mise-task.ts`, `build/`, `packaging/`, `mcp/`, `sync-icons.ps1`. |
@@ -40,15 +41,15 @@ Alcance: describe **la implementación de este repositorio en la rama `main` (Ru
 |---|---|---|
 | `49295` | Servidor HTTP LAN de Synapse (`POST /paired/dispatch`, `GET /status`) | Escucha en `0.0.0.0`. Las rutas heredadas `/synapse` y `/dispatch` siguen funcionando con credencial, pero responden con el aviso de obsolescencia. |
 | `49289` | Beacon UDP de descubrimiento Zero-Config | Difusión compartida por diseño; el beacon anuncia el puerto HTTP del emisor. |
-| `49296` | Puente MCP | Solo loopback (`127.0.0.1:49296`); configurable con `AURORA_SYNAPSE_MCP_ADDR`. |
+| `49296` | Puente MCP | Solo loopback (`127.0.0.1:49296`); configurable con `SYNAPSE_MCP_ADDR` (o `AURORA_SYNAPSE_MCP_ADDR`). |
 | `49286` | Canal IPC propio | **Reservado y no implementado** en este repositorio: no hay named pipe propia. |
 
 Otros puertos (`49288` Luna Fetch, `49290` Prisma, `49291` Ely-Tesia, `49292` LyraFlow, `49285` WinTTS) son de otras aplicaciones del ecosistema y se consultan, no se sirven aquí.
 
 ## Puente MCP
 
-- Transporte HTTP: `http://127.0.0.1:49296/mcp`, o por línea de comandos con `aurora-synapse.exe --mcp-http`.
-- Transporte stdio: `aurora-synapse.exe --mcp-stdio`.
+- Transporte HTTP: `http://127.0.0.1:49296/mcp`, o por línea de comandos con `synapse.exe --mcp-http`.
+- Transporte stdio: `synapse.exe --mcp-stdio`.
 - Recurso de capacidades: `aurora-synapse://capabilities`, derivado del registro ejecutable de herramientas.
 - Variable de entorno del consumidor: `AURORA_SYNAPSE_MCP_URL`; para escalado con GPU, `AURORA_SYNAPSE_TIMEOUT_MS=150000`.
 - Detalle completo del contrato: [docs/mcp/FOUNDATION.md](mcp/FOUNDATION.md) · [docs/mcp/SESIONES.md](mcp/SESIONES.md) · [docs/mcp/UI_CONTRACT.md](mcp/UI_CONTRACT.md).

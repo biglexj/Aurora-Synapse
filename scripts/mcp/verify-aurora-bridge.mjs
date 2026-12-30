@@ -25,9 +25,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const blog = resolve(root, '../Aurora---Blog/backend');
-const synapseBinary = process.env.AURORA_SYNAPSE_BIN
-  ? resolve(process.env.AURORA_SYNAPSE_BIN)
-  : resolve(root, 'target/debug/aurora-synapse.exe');
+const synapseOverride = process.env.SYNAPSE_BIN || process.env.AURORA_SYNAPSE_BIN;
+const synapseBinary = synapseOverride
+  ? resolve(synapseOverride)
+  : resolve(root, 'target/debug/synapse.exe');
 const backendBinary = join(blog, 'target/debug/aurora-backend.exe');
 
 // ── Credenciales: se leen de los .env del backend y nunca se imprimen.

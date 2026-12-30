@@ -1,5 +1,7 @@
 pub mod catalog_view;
 pub mod header_dispatch;
+pub mod home_view;
+pub mod sidebar;
 pub mod widgets;
 
 pub use widgets::{

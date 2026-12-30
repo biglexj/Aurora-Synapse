@@ -1,6 +1,6 @@
-//! Puente MCP de Aurora Synapse.
+//! Puente MCP de Synapse.
 //!
-//! Convierte a Aurora Synapse en el **puente MCP del ecosistema Biglex**: un
+//! Convierte a Synapse en el **puente MCP del ecosistema Biglex**: un
 //! servidor MCP (Streamable HTTP sobre loopback, con variante stdio) que
 //! publica herramientas para operar las demás aplicaciones del ecosistema.
 //!
@@ -12,7 +12,7 @@
 //! Consumidores:
 //!
 //! - **Ely Intelligence** (`Aurora---Blog`), mediante `SynapseBridge`, que
-//!   consume `AURORA_SYNAPSE_MCP_URL`.
+//!   consume `SYNAPSE_MCP_URL` / `AURORA_SYNAPSE_MCP_URL`.
 //! - **Agentes de terminal**, lanzando el binario con `--mcp-stdio`.
 
 pub mod dispatch;
@@ -148,6 +148,6 @@ pub async fn serve_stdio(opener: UriOpener) {
 /// Mensaje de arranque en modo depuración.
 fn log(message: &str) {
     if cfg!(debug_assertions) {
-        eprintln!("[aurora-synapse mcp] {message}");
+        eprintln!("[synapse mcp] {message}");
     }
 }

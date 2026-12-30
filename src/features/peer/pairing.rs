@@ -1,15 +1,21 @@
-//! Estado de vinculación QR efímera y credenciales temporales de teléfonos en LAN.
+//! Estado de vinculación por código/QR y credenciales persistentes de teléfonos en LAN.
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+#[cfg(not(test))]
+use std::path::PathBuf;
 use std::{
     collections::HashMap,
     sync::{
         Mutex, OnceLock,
         atomic::{AtomicBool, Ordering},
     },
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
+
+/// Duración de un vínculo persistente (365 días, revocable en cualquier momento desde Ajustes).
+const PERSISTENT_PAIR_SECS: u64 = 365 * 24 * 3600;
 
 static LISTENING: AtomicBool = AtomicBool::new(false);
 
@@ -23,17 +29,120 @@ pub(super) struct Peer {
     pub(super) expires: Instant,
 }
 
+#[derive(Serialize, Deserialize)]
+struct PersistedPeer {
+    token_hash: String,
+    name: String,
+    expires_epoch: u64,
+}
+
 #[derive(Default)]
 pub(super) struct Pairing {
     pub(super) invitation: Option<Invitation>,
+    pub(super) invitation_code: Option<String>,
     pub(super) peers: HashMap<String, Peer>,
     pub(super) connected: Option<String>,
 }
 
 static STATE: OnceLock<Mutex<Pairing>> = OnceLock::new();
 
+fn now_epoch_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+#[cfg(not(test))]
+fn persisted_peers_path() -> Option<PathBuf> {
+    let base = std::env::var_os("APPDATA")
+        .or_else(|| std::env::var_os("XDG_CONFIG_HOME"))
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
+    Some(base.join("biglexj").join("synapse").join("paired_peers.json"))
+}
+
+#[cfg(not(test))]
+fn load_persisted_peers() -> HashMap<String, Peer> {
+    let mut map = HashMap::new();
+    let Some(path) = persisted_peers_path() else {
+        return map;
+    };
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        return map;
+    };
+    let Ok(entries) = serde_json::from_str::<Vec<PersistedPeer>>(&raw) else {
+        return map;
+    };
+    let now_epoch = now_epoch_secs();
+    let now_inst = Instant::now();
+    for entry in entries {
+        if entry.token_hash.len() == 64 && entry.expires_epoch > now_epoch {
+            let remaining = entry.expires_epoch - now_epoch;
+            map.insert(
+                entry.token_hash,
+                Peer {
+                    name: entry.name,
+                    expires: now_inst + Duration::from_secs(remaining),
+                },
+            );
+        }
+    }
+    map
+}
+
+#[cfg(not(test))]
+fn save_persisted_peers(peers: &HashMap<String, Peer>) {
+    let Some(path) = persisted_peers_path() else {
+        return;
+    };
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let now_epoch = now_epoch_secs();
+    let now_inst = Instant::now();
+    let entries: Vec<PersistedPeer> = peers
+        .iter()
+        .filter_map(|(hash, peer)| {
+            let rem = peer.expires.checked_duration_since(now_inst)?.as_secs();
+            (rem > 0).then(|| PersistedPeer {
+                token_hash: hash.clone(),
+                name: peer.name.clone(),
+                expires_epoch: now_epoch.saturating_add(rem),
+            })
+        })
+        .collect();
+    if let Ok(json) = serde_json::to_string_pretty(&entries) {
+        let _ = std::fs::write(&path, json);
+    }
+}
+
+#[cfg(test)]
+fn load_persisted_peers() -> HashMap<String, Peer> {
+    HashMap::new()
+}
+
+#[cfg(test)]
+fn save_persisted_peers(_peers: &HashMap<String, Peer>) {}
+
 pub(super) fn state() -> &'static Mutex<Pairing> {
-    STATE.get_or_init(|| Mutex::new(Pairing::default()))
+    STATE.get_or_init(|| {
+        let peers = load_persisted_peers();
+        let connected = peers.keys().next().cloned();
+        Mutex::new(Pairing {
+            invitation: None,
+            invitation_code: None,
+            peers,
+            connected,
+        })
+    })
+}
+
+fn random_six_digit_code() -> Result<String, String> {
+    let mut bytes = [0u8; 4];
+    getrandom::getrandom(&mut bytes).map_err(|_| "No se pudo generar código seguro")?;
+    let val = u32::from_be_bytes(bytes) % 1_000_000;
+    Ok(format!("{val:06}"))
 }
 
 pub fn listening() {
@@ -58,15 +167,20 @@ pub fn create() -> Result<Value, String> {
     if !LISTENING.load(Ordering::Relaxed) {
         return Err("El receptor LAN de este Synapse no está activo".into());
     }
-    let socket = std::net::UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
-    socket
-        .connect("192.168.1.1:80")
-        .map_err(|e| e.to_string())?;
-    let ip = socket.local_addr().map_err(|e| e.to_string())?.ip();
+    let ip = if let Some(lan_v4) = crate::features::mcp::devices::primary_lan_ipv4() {
+        std::net::IpAddr::V4(lan_v4)
+    } else {
+        let socket = std::net::UdpSocket::bind("0.0.0.0:0").map_err(|e| e.to_string())?;
+        socket
+            .connect("192.168.1.1:80")
+            .map_err(|e| e.to_string())?;
+        socket.local_addr().map_err(|e| e.to_string())?.ip()
+    };
     if !crate::features::mcp::devices::local_address(ip) || ip.is_loopback() {
         return Err("Conecta el PC a una red local antes de generar el QR".into());
     }
     let ticket = random()?;
+    let code = random_six_digit_code()?;
     let address = format!("http://{ip}:49295");
     let payload = format!(
         "aurora-synapse://pair?v=1&address={}&ticket={ticket}",
@@ -82,13 +196,38 @@ pub fn create() -> Result<Value, String> {
         ticket,
         expires: Instant::now() + Duration::from_secs(90),
     });
-    state.connected = None;
-    Ok(json!({"svg": svg, "address": address, "expires_in": 90}))
+    state.invitation_code = Some(code.clone());
+    Ok(json!({"svg": svg, "address": address, "code": code, "expires_in": 90}))
 }
 
 pub fn cancel() {
     if let Ok(mut state) = state().lock() {
         state.invitation = None;
+        state.invitation_code = None;
+    }
+}
+
+pub fn paired_device_names() -> Vec<String> {
+    let Ok(state) = state().lock() else {
+        return Vec::new();
+    };
+    let now = Instant::now();
+    let mut names: Vec<String> = state
+        .peers
+        .values()
+        .filter(|peer| peer.expires > now)
+        .map(|peer| peer.name.clone())
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+pub fn revoke_all() {
+    if let Ok(mut state) = state().lock() {
+        state.peers.clear();
+        state.connected = None;
+        save_persisted_peers(&state.peers);
     }
 }
 
@@ -122,6 +261,34 @@ pub fn linked_remaining() -> Option<u64> {
     (peer.expires > now).then(|| peer.expires.saturating_duration_since(now).as_secs())
 }
 
+fn finalize_claim(state: &mut Pairing, name: &str) -> Result<Value, String> {
+    let token = random()?;
+    let now = Instant::now();
+    state.peers.retain(|_, peer| peer.expires > now);
+    if state.peers.len() >= 16 {
+        return Err("Hay demasiados teléfonos vinculados; desvincula dispositivos desde Ajustes → Conexiones".into());
+    }
+    let key = digest(&token);
+    state.peers.insert(
+        key,
+        Peer {
+            name: name.into(),
+            expires: now + Duration::from_secs(PERSISTENT_PAIR_SECS),
+        },
+    );
+    state.invitation = None;
+    state.invitation_code = None;
+    // Se muestra vinculado solo tras una petición autenticada del teléfono.
+    state.connected = None;
+    save_persisted_peers(&state.peers);
+    Ok(json!({
+        "success": true,
+        "token": token,
+        "pc_name": pc_name(),
+        "expires_in": PERSISTENT_PAIR_SECS
+    }))
+}
+
 pub fn claim(ticket: &str, name: &str) -> Result<Value, String> {
     if ticket.len() != 64 || name.is_empty() || name.len() > 80 || name.chars().any(char::is_control)
     {
@@ -131,26 +298,31 @@ pub fn claim(ticket: &str, name: &str) -> Result<Value, String> {
     let invitation = state
         .invitation
         .as_ref()
-        .ok_or("Genera un QR nuevo en el PC")?;
+        .ok_or("Genera un código o QR nuevo en el PC")?;
     if invitation.expires <= Instant::now() || invitation.ticket != ticket {
-        return Err("El QR caducó o no corresponde a este PC".into());
+        return Err("La invitación caducó o no corresponde a este PC".into());
     }
-    let token = random()?;
-    state.peers.retain(|_, peer| peer.expires > Instant::now());
-    if state.peers.len() >= 16 {
-        return Err("Hay demasiados teléfonos vinculados; reinicia Synapse para desvincularlos".into());
+    finalize_claim(&mut state, name)
+}
+
+pub fn claim_code(code: &str, name: &str) -> Result<Value, String> {
+    let clean: String = code.chars().filter(|c| c.is_ascii_digit()).collect();
+    if clean.len() != 6 || name.is_empty() || name.len() > 80 || name.chars().any(char::is_control)
+    {
+        return Err("Código inválido (deben ser 6 dígitos)".into());
     }
-    state.peers.insert(
-        digest(&token),
-        Peer {
-            name: name.into(),
-            expires: Instant::now() + Duration::from_secs(12 * 3600),
-        },
-    );
-    state.invitation = None;
-    // Se muestra vinculado solo tras una petición autenticada del teléfono.
-    state.connected = None;
-    Ok(json!({"success": true, "token": token, "pc_name": pc_name(), "expires_in": 12 * 3600}))
+    let mut state = state().lock().map_err(|_| "Conexión ocupada")?;
+    let invitation = state
+        .invitation
+        .as_ref()
+        .ok_or("Genera un código de vinculación en el PC")?;
+    if invitation.expires <= Instant::now() {
+        return Err("El código caducó; genera uno nuevo en el PC".into());
+    }
+    if state.invitation_code.as_deref() != Some(clean.as_str()) {
+        return Err("Código incorrecto".into());
+    }
+    finalize_claim(&mut state, name)
 }
 
 pub fn authorize(header: Option<&str>) -> bool {
@@ -196,7 +368,7 @@ pub fn parse_invitation(raw: &str) -> Result<(String, String), String> {
         return Err("QR inválido".into());
     }
     let qr = reqwest::Url::parse(raw).map_err(|_| "QR inválido")?;
-    if qr.scheme() != "aurora-synapse"
+    if !matches!(qr.scheme(), "synapse" | "aurora-synapse")
         || qr.host_str() != Some("pair")
         || !qr.username().is_empty()
         || qr.password().is_some()

@@ -3,4 +3,5 @@
 pub mod catalog;
 pub mod mcp;
 pub mod peer;
+pub mod screen;
 pub mod updates;

@@ -1,6 +1,19 @@
-# 📋 Historial de Lanzamientos — Aurora Synapse
+# 📋 Historial de Lanzamientos — Synapse
 
-Todas las versiones oficiales y registros de cambios notables de Aurora Synapse se documentan de manera transparente en este archivo.
+Todas las versiones oficiales y registros de cambios notables de Synapse se documentan de manera transparente en este archivo.
+
+## ⚡ [2.0.0] — 2026-12-30
+
+### 🚀 Edición nativa en Rust + GPUI (PC) y Kotlin + Jetpack Compose (Android)
+
+- **Rediseño integral en PC y Android**: navegación a pantalla completa (`Inicio`, `Apps`, `Ajustes` por pestañas), **Inicio** de PC con galería **Imágenes** del teléfono a la izquierda (Super Galería con respaldo automático ADB) y **Portapapeles** (30 %) + **Cámara web** (70 %) a la derecha, **Ajustes** a ancho completo con cabecera fija en 2 columnas (`General`, `Conexiones`, `Pantalla y Audio`, `MCP`), alturas uniformes de botones/etiquetas, copia en un clic del código de vinculación, barra flotante en `Apps` de Android con scroll por debajo y giro horizontal automático al expandir el monitor.
+- **Monitor PC → Teléfono de ultra baja latencia**: codificación H.264 por hardware con prioridad nativa (`h264_amf`, `h264_nvenc`, `h264_mf` + filtro anti-filler `NAL 12`), fallback GDI NV12 automático, prevención de suspensión de Windows durante la sesión (`SetThreadExecutionState`), soporte 30/60/90/120 fps, túnel USB `adb reverse` automático plug-and-play, multitouch, teclado remoto automático, Picture-in-Picture y barra flotante minimizable al borde.
+- **Monitor virtual offline y pre-inicio de sesión**: driver IddCx firmado (`MttVDD`, 100 % offline sin depender de internet ni de Smart Connect) con adaptación automática a la resolución nativa del teléfono, servicio opcional `SynapsePreLogin` para operar en pantalla de bloqueo de Windows y tarjeta unificada de **Drivers virtuales de Synapse** en *Ajustes → Pantalla y Audio*.
+- **Cámara del teléfono como cámara web del PC**: captura nativa Camera2 (720p/1080p a 30 fps) sobre TCP `49297` (`SYNV`), botones remotos **Trasera / Frontal** desde el PC, vista previa en vivo optimizada (caché de detección DirectShow, refresco de 33 ms y reutilización de buffers YUV en Android) y soporte de cámara virtual en Windows (`UnityCapture`, instalable desde *Drivers virtuales de Synapse*).
+- **Portapapeles universal bidireccional (texto e imágenes)**: sincronización automática PC ↔ teléfono sobre TCP `49297` (`SYNC`, Wi-Fi y USB) para texto e imágenes/capturas hasta 8 MiB con detección de capturas en Android 14+ (`ScreenCaptureCallback`), reintentos escalonados, prevención de bucles de eco, soporte desde *Compartir imagen → Synapse* e interruptor dedicado en *Inicio* y *Ajustes → General*.
+- **Audio bidireccional y micrófono automático**: **Parlante** (WASAPI Loopback estéreo 48 kHz sin apps extra) y **Micrófono del móvil** con cambio y restauración automática del micrófono predeterminado de Windows (`IPolicyConfig`), utilizables simultáneamente junto al monitor.
+- **Inicio silencioso, emparejamiento persistente y puente MCP**: arranque automático con Windows (`--autostart`) sin mostrar ventana en primer plano, vinculación por código de 6 dígitos (copiable al toque) o QR, clonar teléfono desde el móvil (`scrcpy`), puente MCP en loopback con 27 herramientas (`49296`), servidor LAN (`49295`), stream (`49297`) y diálogo «Acerca de» unificado.
+- **Identidad unificada como Synapse**: binario nativo (`synapse.exe`), instalador oficial (`Synapse-Setup-2.0.0.exe`, instalación por usuario sin elevación) y cliente móvil nativo (`Synapse-2.0.0.apk`).
 
 ## ⚡ [1.0.1] — 2026-11-09
 

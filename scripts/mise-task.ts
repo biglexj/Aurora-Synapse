@@ -1,5 +1,6 @@
 #!/usr/bin/env bun
 import { publishRelease } from "../../Scripts/releases/aurora-publisher.ts";
+import { syncLocalRelease } from "../../Scripts/releases/sync-local-release.ts";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { resolve, join } from "node:path";
@@ -9,7 +10,7 @@ const root = resolve(import.meta.dir, "..");
 function readCargoVersion(): string {
     const toml = readFileSync(join(root, "Cargo.toml"), "utf-8");
     const match = /^version\s*=\s*"([^"]+)"/m.exec(toml);
-    return match?.[1] ?? "1.0.1";
+    return match?.[1] ?? "2.0.0";
 }
 
 function sha256(filePath: string): string {
@@ -67,7 +68,7 @@ async function handlePublish(args: string[]): Promise<number> {
 
     const effectiveChannels = channel === "github"
         ? ["GitHub Releases"]
-        : ["GitHub Releases", "Aurora Web (biglexj.com)"];
+        : ["GitHub Releases", "Biglex J web (biglexj.com)"];
 
     console.log(`\n=== Publicación: ${appName} v${appVersion} ===`);
     console.log(`Repositorio : ${repository}`);
@@ -76,7 +77,7 @@ async function handlePublish(args: string[]): Promise<number> {
     if (isPlan) {
         console.log("\n[Plan de publicación]");
         console.log("1. Verificar que el repositorio esté en rama limpia y commit en remoto.");
-        console.log(`2. Comprobar instalador local: release/Aurora-Synapse-v${appVersion}-Setup.exe y SHA256SUMS.txt.`);
+        console.log(`2. Comprobar instalador local: release/Synapse-Setup-${appVersion}.exe y SHA256SUMS.txt.`);
         console.log("3. Validar RELEASE_MESSAGE.md (notas de versión públicas sin secretos).");
         console.log(`4. Crear tag git v${appVersion} y GitHub Release vía gh.`);
         if (channel === "all") {
@@ -99,7 +100,7 @@ async function handlePublish(args: string[]): Promise<number> {
                 : `✅ Tag v${appVersion} libre localmente.`,
         );
 
-        const installerName = `Aurora-Synapse-v${appVersion}-Setup.exe`;
+        const installerName = `Synapse-Setup-${appVersion}.exe`;
         const installerPath = join(root, "release", installerName);
         if (existsSync(installerPath)) {
             const st = statSync(installerPath);
@@ -174,7 +175,10 @@ export async function main(args = Bun.argv.slice(2)): Promise<number> {
             "-LocalOnly",
         ];
         console.log(`release ${appName}\nDirectorio: ${root}\nComando: ${psArgs.join(" ")}`);
-        return isPlan ? 0 : runCmdInherit(psArgs);
+        if (isPlan) return 0;
+        const exitCode = await runCmdInherit(psArgs);
+        if (exitCode === 0) syncLocalRelease(root);
+        return exitCode;
     }
 
     if (action === "publish") {
@@ -187,7 +191,7 @@ export async function main(args = Bun.argv.slice(2)): Promise<number> {
             repository: "biglexj/Aurora-Synapse",
             version: appVersion,
             projectRoot: root,
-            primaryAssetPattern: new RegExp(`^Aurora-Synapse-.*\\.exe$`, "i"),
+            primaryAssetPattern: new RegExp(`^Synapse-Setup-.*\\.exe$`, "i"),
             build: async (planOnly) => {
                 const psArgs = [
                     "powershell.exe",

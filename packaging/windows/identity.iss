@@ -9,7 +9,7 @@
   #define MyAppDirectory "Synapse"
 #endif
 #ifndef MyAppExe
-  #define MyAppExe "aurora-synapse.exe"
+  #define MyAppExe "synapse.exe"
 #endif
 #ifndef MyAppIcon
   #define MyAppIcon "icon.ico"

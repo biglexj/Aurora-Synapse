@@ -38,7 +38,7 @@ function Get-FileSha256 {
 if (-not $Version) {
     $toml = Get-Content (Join-Path $root "Cargo.toml") -Raw -Encoding UTF8
     $m = [regex]::Match($toml, '(?m)^version\s*=\s*"([^"]+)"')
-    $Version = if ($m.Success) { $m.Groups[1].Value } else { "1.0.1" }
+    $Version = if ($m.Success) { $m.Groups[1].Value } else { "2.0.0" }
 }
 
 Write-Host ""
@@ -60,7 +60,7 @@ if (-not (Test-Path $releaseDir)) {
     New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
 }
 
-$installerTarget = Join-Path $releaseDir "Aurora-Synapse-v$Version-Setup.exe"
+$installerTarget = Join-Path $releaseDir "Synapse-Setup-$Version.exe"
 if (-not (Test-Path -LiteralPath $installerTarget)) {
     throw "No se encontró el instalador Inno: $installerTarget"
 }
@@ -69,13 +69,24 @@ Write-Host "[2/2] Generando sumas de verificación criptográficas SHA-256..." -
 $hashFile = Join-Path $releaseDir "SHA256SUMS.txt"
 if (Test-Path $hashFile) { Remove-Item $hashFile -Force }
 
-$hash = Get-FileSha256 -Path $installerTarget
-$hashLine = "$hash  $([System.IO.Path]::GetFileName($installerTarget))`n"
-[System.IO.File]::WriteAllText($hashFile, $hashLine, [System.Text.UTF8Encoding]::new($false))
+$artifactsToHash = @($installerTarget)
+$apkTarget = Join-Path $releaseDir "Synapse-$Version.apk"
+if (Test-Path -LiteralPath $apkTarget) {
+    $artifactsToHash += $apkTarget
+}
+
+$hashLines = foreach ($artifact in $artifactsToHash) {
+    $h = Get-FileSha256 -Path $artifact
+    "$h  $([System.IO.Path]::GetFileName($artifact))"
+}
+[System.IO.File]::WriteAllText($hashFile, (($hashLines -join "`n") + "`n"), [System.Text.UTF8Encoding]::new($false))
 
 $workspaceRoot = Split-Path -Parent $root
-$releasesGlobalDir = Join-Path $workspaceRoot '12. Releases\Aurora-Synapse'
+$releasesGlobalDir = Join-Path $workspaceRoot '12. Releases\Synapse'
 if (Test-Path -LiteralPath $releasesGlobalDir) {
+    foreach ($artifact in $artifactsToHash) {
+        Copy-Item -LiteralPath $artifact -Destination (Join-Path $releasesGlobalDir (Split-Path $artifact -Leaf)) -Force
+    }
     Copy-Item -LiteralPath $hashFile -Destination (Join-Path $releasesGlobalDir (Split-Path $hashFile -Leaf)) -Force
 }
 

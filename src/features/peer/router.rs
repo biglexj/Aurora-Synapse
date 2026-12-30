@@ -17,6 +17,10 @@ pub enum LanRoute {
     PairedStatus,
     /// Despacho de una orden hacia una app del PC.
     Dispatch,
+    /// Solicitud desde un teléfono vinculado para iniciar o detener el reflejo (`scrcpy`) en el PC.
+    Mirror,
+    /// Miniatura del fondo de pantalla activo del PC para la tarjeta de dispositivo en el móvil.
+    Wallpaper,
     /// Estado informativo del PC. No ejecuta ninguna acción.
     Status,
     /// Sondeo CORS. No ejecuta ninguna acción.
@@ -96,6 +100,8 @@ pub fn decide(request: LanRequest) -> LanDecision {
         ("POST", "/paired/dispatch") | ("POST", "/synapse") | ("POST", "/dispatch") => {
             LanRoute::Dispatch
         }
+        ("POST", "/paired/mirror") => LanRoute::Mirror,
+        ("GET", "/wallpaper") => LanRoute::Wallpaper,
         ("GET", "/status") => LanRoute::Status,
         _ => LanRoute::Unknown,
     };
@@ -106,7 +112,7 @@ pub fn decide(request: LanRequest) -> LanDecision {
             status: 404,
             body: json!({"success": false, "error": "Ruta desconocida"}),
         },
-        LanRoute::PairClaim | LanRoute::GalleryPair => {
+        LanRoute::PairClaim | LanRoute::GalleryPair | LanRoute::Wallpaper => {
             if origin.is_some() {
                 return LanDecision::Reject {
                     status: 403,
@@ -115,7 +121,7 @@ pub fn decide(request: LanRequest) -> LanDecision {
             }
             LanDecision::Allow(route)
         }
-        LanRoute::PairedStatus | LanRoute::Dispatch => {
+        LanRoute::PairedStatus | LanRoute::Dispatch | LanRoute::Mirror => {
             if origin.is_some() {
                 return LanDecision::Reject {
                     status: 403,

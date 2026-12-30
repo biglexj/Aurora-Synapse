@@ -1,7 +1,7 @@
 // Conexión real de solo lectura: HTTP, stdio, catálogo común y sesiones.
 // No descarga, escala, instala ni abre apps. Requiere cargo build reciente.
 //
-// AURORA_SYNAPSE_BIN permite apuntar a otro binario (por ejemplo una
+// SYNAPSE_BIN (o AURORA_SYNAPSE_BIN) permite apuntar a otro binario (por ejemplo una
 // compilación en un directorio de destino propio) sin tocar este guion.
 //
 // `--slow` añade la caducidad real de la ventana de inactividad (unos 5 min):
@@ -15,9 +15,10 @@ import { resolve } from 'node:path';
 import { randomBytes } from 'node:crypto';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const binary = process.env.AURORA_SYNAPSE_BIN
-  ? resolve(process.env.AURORA_SYNAPSE_BIN)
-  : resolve(root, 'target/debug/aurora-synapse.exe');
+const binaryOverride = process.env.SYNAPSE_BIN || process.env.AURORA_SYNAPSE_BIN;
+const binary = binaryOverride
+  ? resolve(binaryOverride)
+  : resolve(root, 'target/debug/synapse.exe');
 const allocator = createServer();
 await new Promise(done => allocator.listen(0, '127.0.0.1', done));
 const port = allocator.address().port;
@@ -88,7 +89,7 @@ try {
   });
   assert.equal(foreignOrigin.status, 403);
   const init = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Codex-foundation-verification', version: '1' } });
-  assert.equal(init.serverInfo.name, 'aurora-synapse');
+  assert.equal(init.serverInfo.name, 'synapse');
   assert.ok(init.capabilities.resources);
   assert.ok(session);
   const notification = await fetch(endpoint, { method: 'POST', headers: headers(), body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) });

@@ -28,6 +28,7 @@ pub struct AppTarget {
     pub status: String,
     pub platforms: Vec<String>,
     pub package_name: Option<String>,
+    pub version: Option<String>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Eq)]

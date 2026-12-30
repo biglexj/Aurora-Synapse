@@ -371,10 +371,32 @@ impl SynapseApp {
                     )
                     .child(
                         div()
-                            .text_sm()
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(theme::hex(p.foreground))
-                            .child(app.name.clone()),
+                            .flex()
+                            .items_center()
+                            .gap(px(6.0))
+                            .flex_wrap()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(theme::hex(p.foreground))
+                                    .child(app.name.clone()),
+                            )
+                            .when_some(app.version.as_ref(), |el, ver| {
+                                el.child(
+                                    div()
+                                        .px(px(6.0))
+                                        .py(px(1.0))
+                                        .rounded_full()
+                                        .bg(theme::hex(p.background))
+                                        .border_1()
+                                        .border_color(theme::hex(p.border_subtle))
+                                        .text_xs()
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(theme::hex(p.muted))
+                                        .child(format!("v{ver}")),
+                                )
+                            }),
                     )
                     .child(
                         div()

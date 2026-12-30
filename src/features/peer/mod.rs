@@ -19,8 +19,8 @@ mod server;
 mod tests;
 
 pub use pairing::{
-    authorize, cancel, claim, create, linked_remaining, listening, parse_invitation, pc_name,
-    status,
+    authorize, cancel, claim, claim_code, create, linked_remaining, listening,
+    paired_device_names, parse_invitation, pc_name, revoke_all, status,
 };
 #[cfg(target_os = "android")]
 pub use pairing::{connect, connected_status, dispatch, set_store};

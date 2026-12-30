@@ -636,3 +636,93 @@ async fn una_credencial_vencida_no_ejecuta() {
     );
     task.abort();
 }
+
+#[test]
+fn paired_mirror_requires_local_peer_no_origin_and_valid_token() {
+    let _guard = STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let token = "c".repeat(64);
+    state().lock().unwrap().peers.insert(
+        digest(&token),
+        Peer {
+            name: "Phone".into(),
+            expires: Instant::now() + Duration::from_secs(60),
+        },
+    );
+    let bearer = format!("Bearer {token}");
+    let base = LanRequest {
+        method: "POST",
+        path: "/paired/mirror",
+        origin: None,
+        local_peer: true,
+        authorization: Some(&bearer),
+    };
+    assert_eq!(decide(base), LanDecision::Allow(LanRoute::Mirror));
+    assert!(matches!(
+        decide(LanRequest {
+            authorization: None,
+            ..base
+        }),
+        LanDecision::Reject { status: 401, .. }
+    ));
+    assert!(matches!(
+        decide(LanRequest {
+            origin: Some("http://malicioso.test"),
+            ..base
+        }),
+        LanDecision::Reject { status: 403, .. }
+    ));
+    assert!(matches!(
+        decide(LanRequest {
+            local_peer: false,
+            ..base
+        }),
+        LanDecision::Reject { status: 403, .. }
+    ));
+}
+
+#[test]
+fn pairing_by_six_digit_code_is_single_use_and_authorizes_peer() {
+    let _guard = STATE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let ticket = random().unwrap();
+    {
+        let mut s = state().lock().unwrap();
+        s.invitation = Some(Invitation {
+            ticket,
+            expires: Instant::now() + Duration::from_secs(60),
+        });
+        s.invitation_code = Some("482915".into());
+    }
+    assert!(super::pairing::claim_code("000000", "Moto").is_err());
+    let claimed = super::pairing::claim_code("482 915", "Moto").unwrap();
+    let token = claimed["token"].as_str().unwrap();
+    assert_eq!(token.len(), 64);
+    assert!(authorize(Some(&format!("Bearer {token}"))));
+    // Código de un solo uso
+    assert!(super::pairing::claim_code("482915", "Moto").is_err());
+}
+
+#[test]
+fn wallpaper_route_allows_local_native_peers_and_blocks_web_origins() {
+    let base = LanRequest {
+        method: "GET",
+        path: "/wallpaper",
+        origin: None,
+        local_peer: true,
+        authorization: None,
+    };
+    assert_eq!(decide(base), LanDecision::Allow(LanRoute::Wallpaper));
+    assert!(matches!(
+        decide(LanRequest {
+            origin: Some("https://sitio.test"),
+            ..base
+        }),
+        LanDecision::Reject { status: 403, .. }
+    ));
+    assert!(matches!(
+        decide(LanRequest {
+            local_peer: false,
+            ..base
+        }),
+        LanDecision::Reject { status: 403, .. }
+    ));
+}

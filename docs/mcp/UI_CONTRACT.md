@@ -1,12 +1,12 @@
 # Contrato de datos del panel de estado del MCP
 
-Fecha: 2026-10-27. Alcance: interfaz de Aurora Synapse. Sustituye el contrato del 2026-10-23, que no incluía la actividad de sesión ni los campos `supported`/`reachable`.
+Fecha: 2026-10-27. Alcance: interfaz de Synapse. Sustituye el contrato del 2026-10-23, que no incluía la actividad de sesión ni los campos `supported`/`reachable`.
 
 ## Qué muestra el panel
 
 El botón **MCP** de la cabecera abre un panel con tres bloques separados. Los tres conceptos no son intercambiables y la interfaz nunca los mezcla:
 
-1. **Servidor MCP activo**: el puente de Aurora Synapse está escuchando y responde. Es una propiedad del proceso local.
+1. **Servidor MCP activo**: el puente de Synapse está escuchando y responde. Es una propiedad del proceso local.
 2. **Aplicación disponible**: la aplicación satélite responde ahora mismo, o el adaptador la soporta aunque no esté disponible.
 3. **Agente conectado**: hay un cliente MCP con una sesión HTTP viva (actividad aceptada dentro de la ventana). Un servidor encendido NO implica un agente conectado.
 

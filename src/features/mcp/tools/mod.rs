@@ -1,4 +1,4 @@
-//! Catálogo de herramientas MCP del puente de Aurora Synapse.
+//! Catálogo de herramientas MCP del puente de Synapse.
 //!
 //! Cada herramienta es una orden concreta contra una superficie que **existe
 //! hoy** en el código de la app destino. No se publica ninguna herramienta para

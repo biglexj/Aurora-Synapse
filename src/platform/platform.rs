@@ -204,10 +204,28 @@ pub fn get_autostart_enabled() -> bool {
     }
 }
 
+pub fn cleanup_legacy_autostart() {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        let _ = std::process::Command::new("reg")
+            .args([
+                "delete",
+                "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+                "/v",
+                "Aurora Synapse",
+                "/f",
+            ])
+            .creation_flags(0x0800_0000)
+            .output();
+    }
+}
+
 pub fn set_autostart_enabled(enable: bool) -> Result<bool, String> {
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
+        cleanup_legacy_autostart();
         if enable {
             let exe = resolve_autostart_exe()?;
             let cmd_val = format!("\"{}\" --autostart", exe.to_string_lossy());
@@ -252,15 +270,22 @@ pub fn set_autostart_enabled(enable: bool) -> Result<bool, String> {
 
 #[cfg(windows)]
 fn resolve_autostart_exe() -> Result<std::path::PathBuf, String> {
+    if let Ok(current) = std::env::current_exe() {
+        let lower = current.to_string_lossy().to_ascii_lowercase();
+        if lower.contains("\\appdata\\local\\programs\\") && lower.ends_with("\\synapse.exe") {
+            return Ok(current);
+        }
+    }
     if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
         let candidates = [
             std::path::PathBuf::from(&local_app_data)
                 .join("Programs")
-                .join("Synapse")
-                .join("aurora-synapse.exe"),
-            std::path::PathBuf::from(&local_app_data)
                 .join("Aurora Synapse")
-                .join("aurora-synapse.exe"),
+                .join("synapse.exe"),
+            std::path::PathBuf::from(&local_app_data)
+                .join("Programs")
+                .join("Synapse")
+                .join("synapse.exe"),
         ];
         if let Some(found) = candidates.into_iter().find(|p| p.exists()) {
             return Ok(found);
@@ -365,13 +390,29 @@ pub fn poll_tray_action(handle: &TrayHandle) -> Option<TrayAction> {
 }
 
 pub fn save_window_bounds(prefs: &mut crate::platform::config::Preferences, window: &Window) {
-    let b = window.bounds();
-    prefs.window_bounds = Some(crate::platform::config::SavedWindowBounds {
-        x: f32::from(b.origin.x),
-        y: f32::from(b.origin.y),
-        width: f32::from(b.size.width),
-        height: f32::from(b.size.height),
-    });
+    let maximized = window.is_maximized();
+    if maximized {
+        if let Some(ref mut existing) = prefs.window_bounds {
+            existing.maximized = true;
+        } else {
+            prefs.window_bounds = Some(crate::platform::config::SavedWindowBounds {
+                x: 0.0,
+                y: 0.0,
+                width: 960.0,
+                height: 720.0,
+                maximized: true,
+            });
+        }
+    } else {
+        let b = window.bounds();
+        prefs.window_bounds = Some(crate::platform::config::SavedWindowBounds {
+            x: f32::from(b.origin.x),
+            y: f32::from(b.origin.y),
+            width: f32::from(b.size.width).max(480.0),
+            height: f32::from(b.size.height).max(520.0),
+            maximized: false,
+        });
+    }
     let _ = prefs.save();
 }
 

@@ -1,6 +1,6 @@
-# 🗺️ Hoja de Ruta — Aurora Synapse
+# 🗺️ Hoja de Ruta — Synapse
 
-Documento estratégico de evolución, características planificadas y registro de hitos completados de Aurora Synapse.
+Documento estratégico de evolución, características planificadas y registro de hitos completados de Synapse.
 
 ## Prioridad actual — puente universal MCP e interconectividad
 
@@ -35,14 +35,12 @@ Contrato y uso: [base común MCP](docs/mcp/FOUNDATION.md).
 
 ---
 
-## 🔴 Pendientes activos (v1.1.0)
-- [ ] **Descubrimiento UDP Multicast (Puerto 49289)**: Emparejamiento sin configuración (ZeroConf) entre instancias de escritorio y dispositivos Android en la misma red Wi-Fi.
-- [ ] **Android Share Sheet Integration (`ReceiveShareActivity`)**: Integrar intent filter en Android para registrar Synapse en el menú nativo de "Compartir".
+## 🔴 Pendientes activos (v2.1.0)
+- [ ] **Transferencia Arrastrar/Copiar/Mover (PC ↔ Teléfono)**: Envío/recepción de archivos por arrastrar y soltar (copiar y mover con verificación SHA-256) e integración con Prisma.
 
 ---
 
-## 🟡 Intermedio (v1.2.0+)
-- [ ] **Sincronización Opcional de Portapapeles (Universal Clipboard)**: Toggle en configuración para propagar texto copiado automáticamente entre dispositivos emparejados.
+## 🟡 Intermedio (v2.2.0+)
 - [ ] **Handoff Multimedia Bidireccional**: Transferir reproducción en caliente entre Prisma en PC y teléfono móvil.
 - [ ] **Atajo de Teclado Global (Global Hotkey)**: Invocar la barra de despacho rápido (`Alt + Espacio` o `Ctrl + Shift + S`) desde cualquier parte del sistema operativo.
 
@@ -54,6 +52,16 @@ Contrato y uso: [base común MCP](docs/mcp/FOUNDATION.md).
 ---
 
 ## 🟢 Completado
+
+### v2.0.0 — Reescritura nativa Rust + GPUI y Android Compose con Pantalla, Audio, Cámara y Portapapeles Universal (2026-12-30)
+- [x] **Escritorio nativo en Rust + GPUI (`gpui-kit`)** con temas **Aurora** y **Clásico**, navegación lateral (`Inicio`, `Apps`, `Ajustes`, `Acerca de`), **Inicio** con **Imágenes** (izquierda) y **Portapapeles** 30 % + **Cámara web** 70 % (derecha), **Ajustes** a ancho completo con cabecera fija en 2 columnas y botones/etiquetas de altura uniforme.
+- [x] **App Android nativa en Kotlin + Jetpack Compose** con barra flotante en `Apps`, giro horizontal automático al expandir el monitor, `Ajustes` por pestañas, recepción de enlaces e imágenes desde Compartir y mensajes claros en español.
+- [x] **Pantalla bidireccional USB y Wi-Fi**: clonado móvil → PC (`scrcpy` + ADB) y monitor PC → teléfono con codificadores hardware nativos (`h264_amf`, `h264_nvenc`, `h264_mf`), prevención de suspensión (`SetThreadExecutionState`), hasta 120 fps, control táctil y teclado en tiempo real, y barra flotante minimizable.
+- [x] **Monitor virtual offline firmado (IddCx / `MttVDD`)** y servicio opcional `SynapsePreLogin` para operar antes de iniciar sesión en Windows.
+- [x] **Cámara del teléfono como cámara web del PC**: captura Camera2 (720p/1080p a 30 fps) sobre `SYNV`, cambio remoto **Trasera / Frontal** desde PC, vista previa optimizada en tiempo real y driver de cámara virtual instalable desde *Drivers virtuales de Synapse*.
+- [x] **Portapapeles universal bidireccional automático (texto e imágenes)**: sincronización PC ↔ teléfono sobre `SYNC` (Wi-Fi y USB) con soporte de capturas en Android 14+, reintentos escalonados y prevención de eco.
+- [x] **Audio y micrófono bidireccionales**: parlante PC → móvil vía WASAPI loopback y micrófono móvil → PC con cambio/restauración automática del dispositivo predeterminado de Windows (`IPolicyConfig`) y cable virtual dedicado.
+- [x] **Descubrimiento UDP Multicast (puerto `49289`)**, emparejamiento por código copiable en un clic o QR, túnel `adb reverse` plug-and-play y arranque silencioso con Windows (`--autostart`).
  
 ### v1.0.1 — Instalador de Windows modernizado (2026-10-26)
 - [x] **Instalador oficial en Inno Setup** con la plantilla compartida de Biglex: pantalla única de entrada, progreso y éxito nativos, tema claro/oscuro automático y esquinas nativas de Windows 11.

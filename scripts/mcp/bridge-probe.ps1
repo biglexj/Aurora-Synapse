@@ -1,9 +1,9 @@
 ﻿<#
 .SYNOPSIS
-    Sonda del puente MCP de Aurora Synapse.
+    Sonda del puente MCP de Synapse.
 
 .DESCRIPTION
-    Habla MCP (JSON-RPC 2.0 sobre Streamable HTTP) contra el puente de Aurora
+    Habla MCP (JSON-RPC 2.0 sobre Streamable HTTP) contra el puente de
     Synapse: abre sesión, lista las herramientas y, opcionalmente, invoca una.
 
     Ejemplos:
@@ -19,7 +19,7 @@ param(
     [string] $Url = 'http://127.0.0.1:49296/mcp',
     [string] $Tool,
     [string] $Arguments = '{}',
-    [string] $Key = $env:AURORA_SYNAPSE_MCP_KEY,
+    [string] $Key = $(if ($env:SYNAPSE_MCP_KEY) { $env:SYNAPSE_MCP_KEY } else { $env:AURORA_SYNAPSE_MCP_KEY }),
     [ValidateRange(1, 600)] [int] $TimeoutSec = 150
 )
 
@@ -63,7 +63,7 @@ try {
     $init = Invoke-Mcp -Method 'initialize' -Params @{
         protocolVersion = '2025-06-18'
         capabilities = @{}
-        clientInfo = @{ name = 'aurora-synapse-bridge-probe'; version = '1.1' }
+        clientInfo = @{ name = 'synapse-bridge-probe'; version = '1.1' }
     }
     $session = $init.Session
     if ($init.Result.result.protocolVersion -ne '2025-06-18') {

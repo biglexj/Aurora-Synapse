@@ -1,10 +1,51 @@
 //! Definición del catálogo completo de aplicaciones y portales del ecosistema.
 
 use super::AppTarget;
+use serde::Deserialize;
+use std::collections::HashMap;
+
+#[derive(Deserialize)]
+struct EcosystemCatalog {
+    apps: Vec<EcosystemEntry>,
+}
+
+#[derive(Deserialize)]
+struct EcosystemEntry {
+    id: String,
+    version: Option<String>,
+}
+
+fn ecosystem_id(catalog_id: &str) -> &str {
+    match catalog_id {
+        "gallerydl" => "gallery-dl-gui",
+        "luna" => "luna-fetch",
+        "elytesia" => "ely-tesia",
+        "davinciflow" => "davinci-flow",
+        "mouzi" => "mouziflow",
+        "lienzo" => "super-gallery",
+        other => other,
+    }
+}
+
+fn ecosystem_versions() -> HashMap<String, String> {
+    let raw = include_str!("ecosystem.json");
+    let Ok(parsed) = serde_json::from_str::<EcosystemCatalog>(raw) else {
+        return HashMap::new();
+    };
+    parsed
+        .apps
+        .into_iter()
+        .filter_map(|entry| {
+            let ver = entry.version?;
+            let trimmed = ver.trim();
+            (!trimmed.is_empty()).then(|| (entry.id, trimmed.to_string()))
+        })
+        .collect()
+}
 
 /// Catálogo completo de aplicaciones del ecosistema.
 pub fn app_catalog() -> Vec<AppTarget> {
-    vec![
+    let mut apps = vec![
         AppTarget {
             id: "gallerydl".into(),
             name: "Gallery-DL GUI".into(),
@@ -31,6 +72,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "ACTUALIZADA".into(),
             platforms: vec!["windows".into(), "linux".into()],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "luna".into(),
@@ -58,6 +100,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "ACTUALIZADA".into(),
             platforms: vec!["windows".into(), "linux".into(), "android".into()],
             package_name: Some("com.biglexj.lunafetch".into()),
+            version: None,
         },
         AppTarget {
             id: "prisma".into(),
@@ -83,6 +126,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "NUEVA".into(),
             platforms: vec!["windows".into(), "linux".into(), "macos".into()],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "prisma-upscaler".into(),
@@ -105,6 +149,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "ACTUALIZADA".into(),
             platforms: vec!["windows".into(), "linux".into()],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "elytesia".into(),
@@ -127,6 +172,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "ACTUALIZADA".into(),
             platforms: vec!["windows".into(), "android".into()],
             package_name: Some("com.biglexj.elytesia".into()),
+            version: None,
         },
         AppTarget {
             id: "wintts".into(),
@@ -144,6 +190,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "ACTUALIZADA".into(),
             platforms: vec!["windows".into()],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "lyraflow".into(),
@@ -161,6 +208,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "ACTUALIZADA".into(),
             platforms: vec!["windows".into()],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "davinciflow".into(),
@@ -178,6 +226,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "EXPERIMENTAL".into(),
             platforms: vec!["windows".into(), "macos".into()],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "davinci-exportador".into(),
@@ -195,6 +244,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "EXPERIMENTAL".into(),
             platforms: vec!["windows".into()],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "mouzi".into(),
@@ -212,6 +262,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "EXPERIMENTAL".into(),
             platforms: vec!["windows".into()],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "ely-intelligence".into(),
@@ -229,6 +280,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "INTERNO".into(),
             platforms: vec!["windows".into(), "linux".into(), "macos".into()],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "nubix".into(),
@@ -246,6 +298,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "PROXIMAMENTE".into(),
             platforms: vec!["windows".into()],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "lienzo".into(),
@@ -263,6 +316,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "ACTUALIZADA".into(),
             platforms: vec!["android".into()],
             package_name: Some("com.biglexj.lienzo".into()),
+            version: None,
         },
         AppTarget {
             id: "pixistore".into(),
@@ -286,10 +340,11 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "aurora-web".into(),
-            name: "Aurora".into(),
+            name: "Biglex J web".into(),
             category: "Web".into(),
             description: "Sitio web del ecosistema: contenido multimedia, música, comunidad y herramientas de creación.".into(),
             icon_path: "assets/icons/aurora/icon.webp".into(),
@@ -309,6 +364,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "aurora-codex-provider".into(),
@@ -326,6 +382,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "ACTUALIZADA".into(),
             platforms: vec!["windows".into(), "linux".into()],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "aurora-gemini-provider".into(),
@@ -343,6 +400,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
             status: "ACTUALIZADA".into(),
             platforms: vec!["windows".into(), "linux".into()],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "elychat".into(),
@@ -366,6 +424,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "twitter-ui".into(),
@@ -389,6 +448,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "colors-tailwind".into(),
@@ -412,6 +472,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "aduana-calc".into(),
@@ -435,6 +496,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "panel-creador".into(),
@@ -458,6 +520,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "chat-global".into(),
@@ -481,6 +544,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "wallpapers".into(),
@@ -504,6 +568,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "feedback".into(),
@@ -527,6 +592,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "musica".into(),
@@ -550,6 +616,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "instrumentales".into(),
@@ -573,6 +640,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "karaoke".into(),
@@ -596,6 +664,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "noticias".into(),
@@ -619,6 +688,7 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
         AppTarget {
             id: "live".into(),
@@ -642,6 +712,36 @@ pub fn app_catalog() -> Vec<AppTarget> {
                 "macos".into(),
             ],
             package_name: None,
+            version: None,
         },
-    ]
+    ];
+    let versions = ecosystem_versions();
+    for app in &mut apps {
+        if let Some(ver) = versions.get(ecosystem_id(&app.id)) {
+            app.version = Some(ver.clone());
+        }
+    }
+    apps
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn desktop_apps_resolve_versions_from_ecosystem_catalog() {
+        let apps = app_catalog();
+        let desktop_or_provider: Vec<_> = apps
+            .iter()
+            .filter(|a| !a.is_web_app || a.id.ends_with("-provider"))
+            .collect();
+        assert!(!desktop_or_provider.is_empty());
+        for app in desktop_or_provider {
+            assert!(
+                app.version.as_deref().is_some_and(|v| !v.is_empty()),
+                "Falta la versión en ecosystem.json para '{}'",
+                app.id
+            );
+        }
+    }
 }

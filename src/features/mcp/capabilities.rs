@@ -38,7 +38,7 @@ pub fn snapshot(registry: &ToolRegistry) -> Value {
     }).collect();
     json!({
         "schema_version": 1,
-        "server": "aurora-synapse",
+        "server": "synapse",
         "version": env!("CARGO_PKG_VERSION"),
         "protocol_version": protocol::PROTOCOL_VERSION,
         "transports": ["http_loopback", "stdio"],
@@ -55,7 +55,7 @@ pub fn snapshot(registry: &ToolRegistry) -> Value {
             "expires_with": "HTTP 404 y cuerpo {\"error\":\"session_not_found\"}",
             "recovery": "Tras un 404, envía una petición initialize; el servidor responde con un Mcp-Session-Id nuevo y retira el anterior.",
             "semantics": "La sesión acredita actividad reciente, no una conexión permanente. El indicador «conectado» del panel significa «petición aceptada dentro de la ventana de inactividad».",
-            "authorization": "La sesión NO es una credencial. La autorización del puente es la cabecera Authorization: Bearer, si el proceso se arrancó con AURORA_SYNAPSE_MCP_KEY."
+            "authorization": "La sesión NO es una credencial. La autorización del puente es la cabecera Authorization: Bearer, si el proceso se arrancó con SYNAPSE_MCP_KEY (o AURORA_SYNAPSE_MCP_KEY)."
         },
         "availability_tool": "apps_list",
         "tool_count": tools.len(),

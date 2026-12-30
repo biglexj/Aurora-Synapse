@@ -1,7 +1,7 @@
 //! Superficies **reales** de invocación de cada app del ecosistema.
 //!
 //! Estas constantes no provienen del protocolo documentado, sino del código que
-//! hoy ejecuta cada aplicación. El protocolo Aurora Synapse (named pipes,
+//! hoy ejecuta cada aplicación. El protocolo Synapse (named pipes,
 //! envoltorio de acciones genérico) está documentado pero **no implementado**
 //! en la mayoría de las apps, así que el puente habla el dialecto que cada app
 //! entiende de verdad:

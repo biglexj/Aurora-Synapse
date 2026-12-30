@@ -21,7 +21,7 @@ param(
 $ErrorActionPreference = 'Stop'
 
 $root    = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
-$exePath = Join-Path $root 'target\release\aurora-synapse.exe'
+$exePath = Join-Path $root 'target\release\synapse.exe'
 
 function Write-Step([string]$Message) {
     Write-Host "==> $Message" -ForegroundColor Cyan
@@ -170,21 +170,30 @@ Write-Step "Compilando instalador con $IsccPath"
 & $IsccPath "$root\packaging\windows\setup.iss" /Q
 if ($LASTEXITCODE) { Write-Fail "ISCC termino con codigo $LASTEXITCODE" }
 
-$installer = Join-Path $root "release\Aurora-Synapse-v$v-Setup.exe"
+$installer = Join-Path $root "release\Synapse-Setup-$v.exe"
 if (-not (Test-Path -LiteralPath $installer)) { Write-Fail "No se genero el instalador esperado: $installer" }
+$installerLeaf = Split-Path $installer -Leaf
+Get-ChildItem -LiteralPath (Join-Path $root 'release') -File -ErrorAction SilentlyContinue |
+    Where-Object {
+        ($_.Name -like 'Aurora-Synapse-*.exe') -or
+        ($_.Name -like 'Synapse-Setup-*.exe' -and $_.Name -ne $installerLeaf)
+    } |
+    ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
 Write-Step "Instalador generado: $installer ($((Get-Item $installer).Length) bytes)"
 
 $workspaceRoot = Split-Path -Parent $root
-$releasesGlobalDir = Join-Path $workspaceRoot '12. Releases\Aurora-Synapse'
+$releasesGlobalDir = Join-Path $workspaceRoot '12. Releases\Synapse'
 if (Test-Path -LiteralPath (Split-Path $releasesGlobalDir -Parent)) {
     if (-not (Test-Path -LiteralPath $releasesGlobalDir)) {
         New-Item -ItemType Directory -Path $releasesGlobalDir -Force | Out-Null
     }
-    $installerLeaf = Split-Path $installer -Leaf
-    Get-ChildItem -LiteralPath $releasesGlobalDir -Filter "Aurora-Synapse-v*-Setup.exe" -File |
-        Where-Object { $_.Name -ne $installerLeaf } |
+    Get-ChildItem -LiteralPath $releasesGlobalDir -File |
+        Where-Object {
+            ($_.Name -like 'Synapse-Setup-*.exe' -and $_.Name -ne $installerLeaf) -or
+            ($_.Name -like 'Aurora-Synapse-*.exe')
+        } |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force -ErrorAction SilentlyContinue }
     Copy-Item -LiteralPath $installer -Destination (Join-Path $releasesGlobalDir $installerLeaf) -Force
-    Write-Step "Copia sincronizada en 12. Releases\Aurora-Synapse\$installerLeaf"
+    Write-Step "Copia sincronizada en 12. Releases\Synapse\$installerLeaf"
 }
 Write-Step 'Listo.'

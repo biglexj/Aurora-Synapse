@@ -5,7 +5,7 @@
 [![License: GPL-2.0](https://img.shields.io/badge/License-GPL--2.0-blue.svg)](LICENSE)
 [![Framework](https://img.shields.io/badge/Rust-GPUI-00C9B9?logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![Platform](https://img.shields.io/badge/Platform-Windows-6366f1)](#)
-[![Release](https://img.shields.io/badge/release-v1.0.1-00C9B9)](https://github.com/biglexj/Aurora-Synapse/releases)
+[![Release](https://img.shields.io/badge/release-v2.0.0-00C9B9)](https://github.com/biglexj/Aurora-Synapse/releases)
 [![Author](https://img.shields.io/badge/Author-Biglex%20J-ec4899)](https://biglexj.com)
 
 > **Nota de ramas**: la rama `main` aloja la versión nativa de escritorio en **Rust + GPUI** (`gpui-kit`). La versión previa en **Tauri v2 + React + Android** se conserva congelada en la rama `v-tauri`.
@@ -14,9 +14,13 @@
 
 ## 📸 Capturas de Pantalla
 
-| Modo oscuro | Modo claro |
+| Apps y Sinergias | Ajustes · Pantalla y Audio |
 | :---: | :---: |
-| ![Pantalla principal en modo oscuro](docs/screenshots/home_dark.png) | ![Pantalla principal en modo claro](docs/screenshots/home_light.png) |
+| ![Apps y Sinergias](docs/screenshots/apps_light.png) | ![Ajustes Pantalla y Audio](docs/screenshots/settings_screen_audio.png) |
+
+| Ajustes · Conexiones | Ajustes · Puente MCP |
+| :---: | :---: |
+| ![Ajustes Conexiones](docs/screenshots/settings_connections.png) | ![Ajustes MCP](docs/screenshots/settings_mcp.png) |
 
 ---
 
@@ -59,8 +63,9 @@ flowchart TD
 
 | Artefacto | Archivo | Notas |
 | :--- | :--- | :--- |
-| Windows x64 | `Aurora-Synapse-v1.0.1-Setup.exe` | Instalador oficial **Inno Setup** (`packaging/windows/setup.iss`). Instalación por usuario, sin elevación. |
-| Sumas | `SHA256SUMS.txt` | SHA-256 del instalador publicado. Verificar con `sha256sum -c SHA256SUMS.txt`. |
+| Windows x64 | `Synapse-Setup-2.0.0.exe` | Instalador oficial **Inno Setup** (`packaging/windows/setup.iss`). Instalación por usuario, sin elevación. |
+| Android ARM64 | `Synapse-2.0.0.apk` | Cliente nativo Kotlin + Jetpack Compose. |
+| Sumas | `SHA256SUMS.txt` | SHA-256 de los artefactos publicados. Verificar con `sha256sum -c SHA256SUMS.txt`. |
 
 - El instalador de Windows se genera con la plantilla compartida de Biglex en Inno Setup; la migración desde el instalador anterior está en [`packaging/windows/MIGRATION.md`](packaging/windows/MIGRATION.md).
 - La versión canónica vive en `Cargo.toml` y se propaga al binario nativo y al instalador. El número de versión visible en *Acerca de* y el del endpoint `GET /status` deben coincidir con ella.
@@ -85,7 +90,7 @@ además de descubrimiento y clasificación. Las demás integraciones están apla
 Consultar el [plan vigente](docs/mcp/PLAN.md) y la [verificación realizada](docs/mcp/VERIFICATION.md).
 
 - HTTP local: `http://127.0.0.1:49296/mcp`, con Synapse abierto o ejecutando
-  `aurora-synapse.exe --mcp-http`.
+  `synapse.exe --mcp-http`.
 - stdio: configurar el cliente MCP para lanzar el ejecutable con `--mcp-stdio`.
 - Sonda: `./scripts/mcp/bridge-probe.ps1 -Tool apps_list`.
 - Verificación del binario y escalado real: `node scripts/mcp/verify-local.mjs`

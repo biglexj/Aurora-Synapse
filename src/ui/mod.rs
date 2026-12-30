@@ -4,6 +4,7 @@ pub mod actions;
 pub mod app;
 pub mod components;
 pub mod modals;
+pub mod screen_actions;
 pub mod theme;
 
 pub use components::{

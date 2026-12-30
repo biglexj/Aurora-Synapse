@@ -1,4 +1,4 @@
-//! Modal de Ajustes de Synapse: Conexiones, Apariencia, General y Acerca de.
+//! Pestañas de Apariencia y General del modal de Ajustes de Synapse.
 
 use crate::platform::config::{ThemeFamily, ThemeMode};
 use crate::ui::app::SynapseApp;
@@ -33,7 +33,7 @@ pub(super) fn render_appearance(
             ThemeFamily::Aurora,
             "Aurora",
             Some("Ely turquesa"),
-            "Base común del ecosistema con matiz menta/esmeralda y Ely turquesa.",
+            "Base neutral del ecosistema con énfasis en Ely turquesa.",
             if effective_dark { AURORA_DARK } else { AURORA_LIGHT },
         ),
         (
@@ -188,7 +188,24 @@ pub(super) fn render_general(
 ) -> gpui_kit::Div {
     let view = cx.entity().clone();
     let autostart_entity = view.clone();
-    let tray_entity = view;
+    let tray_entity = view.clone();
+    let clip_entity = view;
+    let clip_state = &app.screen.clipboard_state;
+    let clip_connected = clip_state.connected_clients > 0;
+    let clip_badge = if !app.prefs.clipboard_sync {
+        ("Pausado", p.muted)
+    } else if clip_connected {
+        ("Sincronizado", p.success)
+    } else {
+        ("En espera", p.info)
+    };
+    let clip_detail = clip_state
+        .last_activity
+        .clone()
+        .unwrap_or_else(|| {
+            "Copia texto o imágenes (hasta 8 MB) en Windows o Android y se sincronizan automáticamente."
+                .to_string()
+        });
 
     div()
         .flex()
@@ -267,6 +284,58 @@ pub(super) fn render_general(
                             .on_click(move |&next, _, cx| {
                                 tray_entity.update(cx, |this, cx| {
                                     this.toggle_minimize_to_tray(next, cx);
+                                });
+                            }),
+                    ),
+            ),
+        )
+        .child(
+            ui::section_card(p).child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .gap(px(12.0))
+                    .child(
+                        div()
+                            .flex_1()
+                            .flex()
+                            .flex_col()
+                            .gap(px(3.0))
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(8.0))
+                                    .flex_wrap()
+                                    .child(
+                                        div()
+                                            .text_sm()
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(theme::hex(p.foreground))
+                                            .child("Portapapeles universal (PC ↔ teléfono)"),
+                                    )
+                                    .child(ui::badge_chip(
+                                        clip_badge.0,
+                                        clip_badge.1,
+                                        clip_badge.1,
+                                        Some(clip_badge.1),
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme::hex(p.muted))
+                                    .child(clip_detail),
+                            ),
+                    )
+                    .child(
+                        Switch::new("switch-clipboard-sync")
+                            .checked(app.prefs.clipboard_sync)
+                            .accessibility_label("Portapapeles universal")
+                            .on_click(move |&next, _, cx| {
+                                clip_entity.update(cx, |this, cx| {
+                                    this.toggle_clipboard_sync(next, cx);
                                 });
                             }),
                     ),

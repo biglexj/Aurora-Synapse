@@ -7,12 +7,15 @@ use crate::features::updates::{UpdateCheckResult, sanitize_release_notes};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{Icon, scroll::ScrollableElement};
 use gpui_kit::{
-    Context, FontWeight, IntoElement, ParentElement, StatefulInteractiveElement, Styled, div, px,
+    Context, FontWeight, IntoElement, ParentElement, StatefulInteractiveElement, Styled, Window,
+    div, px,
 };
 
 pub fn render(
     update: &UpdateCheckResult,
+    backdrop: Option<&std::sync::Arc<gpui_kit::RenderImage>>,
     p: Palette,
+    window: &Window,
     cx: &mut Context<SynapseApp>,
 ) -> gpui_kit::AnyElement {
     let view_entity = cx.entity().clone();
@@ -98,10 +101,9 @@ pub fn render(
                 ),
         )
         .child(
-            ui::icon_btn("update-close-btn", p, IconName::X).on_click(move |_, _, cx| {
+            ui::icon_btn("update-close-btn", p, IconName::X).on_click(move |_, window, cx| {
                 close_btn.update(cx, |this, cx| {
-                    this.show_update_modal = false;
-                    cx.notify();
+                    this.close_update_modal(window, cx);
                 });
             }),
         );
@@ -171,10 +173,9 @@ pub fn render(
         );
     }
     actions = actions.child(
-        ui::secondary_btn("update-postpone", p, "Posponer").on_click(move |_, _, cx| {
+        ui::secondary_btn("update-postpone", p, "Posponer").on_click(move |_, window, cx| {
             postpone_btn.update(cx, |this, cx| {
-                this.show_update_modal = false;
-                cx.notify();
+                this.close_update_modal(window, cx);
             });
         }),
     );
@@ -184,11 +185,11 @@ pub fn render(
         "update-modal-shell",
         p,
         540.0,
-        None,
-        move |_, cx| {
+        window.viewport_size(),
+        backdrop,
+        move |window, cx| {
             close_backdrop.update(cx, |this, cx| {
-                this.show_update_modal = false;
-                cx.notify();
+                this.close_update_modal(window, cx);
             });
         },
         div()

@@ -1,5 +1,5 @@
-//! Capa de despacho del puente MCP: construye el envoltorio del Aurora Synapse
-//! Protocol y lo entrega a la app destino por el primer transporte viable.
+//! Capa de despacho del puente MCP: construye el envoltorio del protocolo
+//! Synapse y lo entrega a la app destino por el primer transporte viable.
 //!
 //! Orden de intento (de más directo a más-tolerant):
 //!
@@ -17,7 +17,7 @@ use std::time::{Duration, SystemTime};
 use serde_json::{json, Value};
 
 /// Origen declarado en el envoltorio cuando la orden entra por el puente MCP.
-pub const MCP_SOURCE_APP: &str = "aurora_synapse";
+pub const MCP_SOURCE_APP: &str = "synapse";
 
 /// Versión del protocolo Synapse declarada en el envoltorio.
 pub const SYNAPSE_VERSION: &str = "1.0";
@@ -59,7 +59,7 @@ pub struct DispatchOutcome {
     pub detail: String,
 }
 
-/// Construye el envoltorio estándar del Aurora Synapse Protocol.
+/// Construye el envoltorio estándar del protocolo Synapse.
 ///
 /// Contrato: `Docs/features/aurora-synapse/payload-contracts.md`.
 pub fn build_envelope(target_app: &str, action: &str, payload: Value) -> Value {
@@ -211,17 +211,21 @@ pub struct AuditEntry {
 
 /// Ruta del log de auditoría.
 ///
-/// Windows: `%LOCALAPPDATA%\biglexj\aurora-synapse\audit.log`.
-/// Linux y macOS: `$XDG_STATE_HOME/biglexj/aurora-synapse/audit.log`.
+/// Windows: `%LOCALAPPDATA%\biglexj\synapse\audit.log`.
+/// Linux y macOS: `$XDG_STATE_HOME/biglexj/synapse/audit.log`.
 pub fn audit_log_path() -> PathBuf {
     let base = std::env::var("LOCALAPPDATA")
         .or_else(|_| std::env::var("XDG_STATE_HOME"))
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("."));
 
-    base.join("biglexj")
-        .join("aurora-synapse")
-        .join("audit.log")
+    let legacy = base.join("biglexj").join("aurora-synapse").join("audit.log");
+    let modern = base.join("biglexj").join("synapse").join("audit.log");
+    if legacy.exists() && !modern.exists() {
+        legacy
+    } else {
+        modern
+    }
 }
 
 /// Recorta un texto para el registro sin volcar datos masivos.

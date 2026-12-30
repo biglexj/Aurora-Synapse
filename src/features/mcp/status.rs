@@ -26,7 +26,7 @@ const PROBE_TIMEOUT: Duration = Duration::from_secs(2);
 const GALLERY_DL_FALLBACK_PORT: u16 = 18274;
 
 /// Identificador canónico de la aplicación a la que pertenece una herramienta.
-const AURORA_SYNAPSE: &str = "aurora_synapse";
+const SYNAPSE: &str = "synapse";
 const SUPER_GALLERY: &str = "super_gallery";
 const LUNA_FETCH: &str = "luna_fetch";
 const PRISMA: &str = "prisma";
@@ -247,7 +247,7 @@ fn app_id_for_tool(name: &str) -> &'static str {
             return canonical_app_id(target);
         }
     }
-    AURORA_SYNAPSE
+    SYNAPSE
 }
 
 /// Traduce el identificador de un target del puente al identificador canónico
@@ -259,7 +259,7 @@ fn canonical_app_id(target: &str) -> &'static str {
         "prisma" => PRISMA,
         "prisma-upscaler" => PRISMA_UPSCALER,
         "davinciflow" => DAVINCI_FLOW,
-        _ => AURORA_SYNAPSE,
+        _ => SYNAPSE,
     }
 }
 
@@ -448,9 +448,9 @@ mod tests {
         assert_eq!(app_id_for_tool("upscaler_status"), PRISMA_UPSCALER);
         assert_eq!(app_id_for_tool("davinciflow_status"), DAVINCI_FLOW);
         assert_eq!(app_id_for_tool("davinciflow_fetch_media"), DAVINCI_FLOW);
-        assert_eq!(app_id_for_tool("apps_list"), AURORA_SYNAPSE);
-        assert_eq!(app_id_for_tool("classify_intent"), AURORA_SYNAPSE);
-        assert_eq!(app_id_for_tool("dispatch"), AURORA_SYNAPSE);
+        assert_eq!(app_id_for_tool("apps_list"), SYNAPSE);
+        assert_eq!(app_id_for_tool("classify_intent"), SYNAPSE);
+        assert_eq!(app_id_for_tool("dispatch"), SYNAPSE);
     }
 
     #[test]
@@ -460,7 +460,7 @@ mod tests {
             assert!(!tool.name.is_empty());
             assert!(
                 [
-                    AURORA_SYNAPSE,
+                    SYNAPSE,
                     SUPER_GALLERY,
                     LUNA_FETCH,
                     PRISMA,

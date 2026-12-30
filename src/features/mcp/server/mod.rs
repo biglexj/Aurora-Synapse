@@ -1,10 +1,10 @@
-//! Transporte del servidor MCP de Aurora Synapse.
+//! Transporte del servidor MCP de Synapse.
 //!
 //! Dos transportes, un mismo núcleo:
 //!
 //! - **Streamable HTTP** sobre `127.0.0.1` (loopback, nunca `0.0.0.0`): es el que
 //!   consume el cliente `SynapseBridge` de Ely Intelligence mediante
-//!   `AURORA_SYNAPSE_MCP_URL`.
+//!   `SYNAPSE_MCP_URL` / `AURORA_SYNAPSE_MCP_URL`.
 //! - **stdio**: para agentes de terminal (Codex CLI, clientes MCP de consola) que
 //!   lanzan el binario como subproceso y hablan JSON-RPC línea a línea.
 //!
@@ -44,7 +44,7 @@ pub const MCP_PATH: &str = "/mcp";
 /// El consumidor la inyecta en el prompt del modelo, así que tiene que ser
 /// accionable: qué apps controla, con qué prefijo y qué límites tiene.
 const INSTRUCTIONS: &str = "\
-Aurora Synapse es el puente MCP del ecosistema Biglex: cada herramienta despacha \
+Synapse es el puente MCP del ecosistema Biglex: cada herramienta despacha \
 una orden a una aplicación nativa de esta máquina.
 
 Apps con superficie real:
@@ -104,7 +104,8 @@ impl McpState {
     ///
     /// `AURORA_SYNAPSE_MCP_KEY` activa la comprobación de `Authorization: Bearer`.
     pub fn api_key_from_env() -> Option<String> {
-        std::env::var("AURORA_SYNAPSE_MCP_KEY")
+        std::env::var("SYNAPSE_MCP_KEY")
+            .or_else(|_| std::env::var("AURORA_SYNAPSE_MCP_KEY"))
             .ok()
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty())
@@ -469,7 +470,7 @@ where
 /// Registro mínimo: evita arrastrar `tracing` como dependencia del módulo.
 fn tracing_debug(message: &str) {
     if cfg!(debug_assertions) {
-        eprintln!("[aurora-synapse mcp] {message}");
+        eprintln!("[synapse mcp] {message}");
     }
 }
 

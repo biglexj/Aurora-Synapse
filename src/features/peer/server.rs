@@ -1,6 +1,6 @@
 //! Receptor HTTP LAN de Synapse y respuestas para dispositivos emparejados.
 
-use super::pairing::{authorize, claim, digest, linked_remaining, pc_name, state};
+use super::pairing::{authorize, claim, claim_code, digest, linked_remaining, pc_name, state};
 use super::router::{
     CANONICAL_DISPATCH_ROUTE, LanDecision, LanRequest, LanRoute, PAIRED_PROTOCOL, decide,
     is_legacy_dispatch_route,
@@ -144,11 +144,114 @@ fn header<'a>(head: &'a str, name: &str) -> Option<&'a str> {
 }
 
 pub(super) fn status_body() -> Value {
-    json!({"status": "online", "app": "Synapse", "version": env!("CARGO_PKG_VERSION"), "protocol": "synapse-v1", "paired_protocol": PAIRED_PROTOCOL, "gallery_qr_pairing": true})
+    json!({
+        "status": "online",
+        "app": "Synapse",
+        "pc_name": pc_name(),
+        "version": env!("CARGO_PKG_VERSION"),
+        "protocol": "synapse-v1",
+        "paired_protocol": PAIRED_PROTOCOL,
+        "gallery_qr_pairing": true
+    })
 }
 
 fn paired_status_body() -> Value {
-    json!({"success": true, "pc_name": pc_name(), "linked": true, "expires_in": linked_remaining(), "protocol": PAIRED_PROTOCOL})
+    let mirror_active = !crate::features::screen::active_sessions().is_empty();
+    json!({
+        "success": true,
+        "pc_name": pc_name(),
+        "linked": true,
+        "expires_in": linked_remaining(),
+        "protocol": PAIRED_PROTOCOL,
+        "mirror_active": mirror_active
+    })
+}
+
+async fn handle_paired_mirror(peer_ip: std::net::IpAddr, body: &str) -> Value {
+    let action = serde_json::from_str::<Value>(body)
+        .ok()
+        .and_then(|v| v["action"].as_str().map(str::to_string))
+        .unwrap_or_else(|| "toggle".to_string());
+
+    tokio::task::spawn_blocking(move || {
+        use crate::features::screen::{self, TransportKind};
+        let active = !screen::active_sessions().is_empty();
+        if action == "stop" || (action == "toggle" && active) {
+            screen::stop_all_mirrors();
+            return json!({
+                "success": true,
+                "active": false,
+                "message": "Reflejo detenido en el PC."
+            });
+        }
+
+        let toolchain = screen::detect_toolchain();
+        let Some(scrcpy_path) = toolchain.scrcpy_path else {
+            return json!({
+                "success": false,
+                "active": false,
+                "error": "scrcpy no está disponible en este PC."
+            });
+        };
+        let Some(adb_path) = toolchain.adb_path else {
+            return json!({
+                "success": false,
+                "active": false,
+                "error": "ADB no está disponible en este PC."
+            });
+        };
+
+        let peer_prefix = format!("{peer_ip}:");
+        let mut devices = screen::adb::list_devices(&adb_path).unwrap_or_default();
+        let pick = |list: &[screen::AdbDevice]| {
+            list.iter()
+                .find(|d| d.is_ready() && d.serial.starts_with(&peer_prefix))
+                .or_else(|| list.iter().find(|d| d.is_ready() && d.transport == TransportKind::Usb))
+                .or_else(|| list.iter().find(|d| d.is_ready()))
+                .cloned()
+        };
+
+        let mut target = pick(&devices);
+        if target.is_none() {
+            let _ = screen::adb::connect_wifi(&adb_path, &format!("{peer_ip}:5555"));
+            devices = screen::adb::list_devices(&adb_path).unwrap_or_default();
+            target = pick(&devices);
+        }
+        if target.is_none() {
+            let _ = screen::adb::discover_and_connect_lan(&adb_path);
+            devices = screen::adb::list_devices(&adb_path).unwrap_or_default();
+            target = pick(&devices);
+        }
+
+        let Some(device) = target else {
+            return json!({
+                "success": false,
+                "active": false,
+                "error": "No se detectó un dispositivo Android listo por USB o ADB Wi-Fi. Configúralo una vez en Ajustes → Conexiones del PC."
+            });
+        };
+
+        let opts = crate::platform::config::Preferences::load().mirror;
+        match screen::start_mirror(&scrcpy_path, Some(&adb_path), &device, &opts) {
+            Ok(session) => json!({
+                "success": true,
+                "active": true,
+                "device": session.device_label,
+                "message": format!("Clonando {} en el PC.", session.device_label)
+            }),
+            Err(error) => json!({
+                "success": false,
+                "active": false,
+                "error": error
+            }),
+        }
+    })
+    .await
+    .unwrap_or_else(|e| json!({
+        "success": false,
+        "active": false,
+        "error": format!("No se pudo lanzar el reflejo: {e}")
+    }))
 }
 
 fn dispatch_arguments(body: &str) -> Result<(String, String), String> {
@@ -221,6 +324,67 @@ async fn respond_text(
     let _ = socket.write_all(response.as_bytes()).await;
 }
 
+async fn respond_bytes(
+    socket: &mut tokio::net::TcpStream,
+    status: u16,
+    content_type: &str,
+    body: &[u8],
+) {
+    use tokio::io::AsyncWriteExt;
+    let header = format!(
+        "HTTP/1.1 {status} {}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
+        reason(status),
+        body.len()
+    );
+    let _ = socket.write_all(header.as_bytes()).await;
+    let _ = socket.write_all(body).await;
+}
+
+fn load_desktop_wallpaper_png() -> Option<Vec<u8>> {
+    use std::sync::{Mutex, OnceLock};
+    use std::time::SystemTime;
+
+    static CACHE: OnceLock<Mutex<Option<(SystemTime, Vec<u8>)>>> = OnceLock::new();
+
+    let path = {
+        #[cfg(windows)]
+        {
+            std::env::var_os("APPDATA").map(|a| {
+                std::path::PathBuf::from(a)
+                    .join("Microsoft")
+                    .join("Windows")
+                    .join("Themes")
+                    .join("TranscodedWallpaper")
+            })
+        }
+        #[cfg(not(windows))]
+        {
+            None::<std::path::PathBuf>
+        }
+    }?;
+
+    let modified = std::fs::metadata(&path).ok()?.modified().ok()?;
+    let cache = CACHE.get_or_init(|| Mutex::new(None));
+    if let Ok(guard) = cache.lock() {
+        if let Some((cached_time, bytes)) = guard.as_ref() {
+            if *cached_time == modified {
+                return Some(bytes.clone());
+            }
+        }
+    }
+
+    let raw = std::fs::read(&path).ok()?;
+    let img = image::load_from_memory(&raw).ok()?;
+    let thumb = img.resize_to_fill(360, 202, image::imageops::FilterType::Triangle);
+    let mut out = std::io::Cursor::new(Vec::new());
+    thumb.write_to(&mut out, image::ImageFormat::Png).ok()?;
+    let png = out.into_inner();
+    if let Ok(mut guard) = cache.lock() {
+        *guard = Some((modified, png.clone()));
+    }
+    Some(png)
+}
+
 async fn respond_json(
     socket: &mut tokio::net::TcpStream,
     status: u16,
@@ -282,10 +446,12 @@ pub(super) async fn serve_with_gallery(
                     let result = serde_json::from_str::<Value>(body)
                         .map_err(|_| "Solicitud inválida".to_string())
                         .and_then(|payload| {
-                            claim(
-                                payload["ticket"].as_str().unwrap_or(""),
-                                payload["device_name"].as_str().unwrap_or(""),
-                            )
+                            let name = payload["device_name"].as_str().unwrap_or("");
+                            if let Some(code) = payload["code"].as_str().filter(|c| !c.trim().is_empty()) {
+                                claim_code(code, name)
+                            } else {
+                                claim(payload["ticket"].as_str().unwrap_or(""), name)
+                            }
                         });
                     match result {
                         Ok(body) => respond_json(&mut socket, 200, body, false).await,
@@ -349,6 +515,35 @@ pub(super) async fn serve_with_gallery(
                                 true,
                             )
                             .await
+                        }
+                    }
+                }
+                LanDecision::Allow(LanRoute::Mirror) => {
+                    let result = handle_paired_mirror(address.ip(), body).await;
+                    let status = if result["success"].as_bool().unwrap_or(false) {
+                        200
+                    } else {
+                        400
+                    };
+                    respond_json(&mut socket, status, result, false).await;
+                }
+                LanDecision::Allow(LanRoute::Wallpaper) => {
+                    let png = tokio::task::spawn_blocking(load_desktop_wallpaper_png)
+                        .await
+                        .ok()
+                        .flatten();
+                    match png {
+                        Some(bytes) => {
+                            respond_bytes(&mut socket, 200, "image/png", &bytes).await;
+                        }
+                        None => {
+                            respond_json(
+                                &mut socket,
+                                404,
+                                json!({"success": false, "error": "Fondo de pantalla no disponible"}),
+                                false,
+                            )
+                            .await;
                         }
                     }
                 }

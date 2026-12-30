@@ -13,11 +13,17 @@ fn config_path() -> PathBuf {
     if let Some(path) = CONFIG_DIR.get() {
         return path.join("gallery.json");
     }
-    std::env::var("LOCALAPPDATA")
+    let base = std::env::var("LOCALAPPDATA")
         .or_else(|_| std::env::var("XDG_CONFIG_HOME"))
         .map(PathBuf::from)
-        .unwrap_or_else(|_| PathBuf::from("."))
-        .join("biglexj/aurora-synapse/gallery.json")
+        .unwrap_or_else(|_| PathBuf::from("."));
+    let legacy = base.join("biglexj/aurora-synapse/gallery.json");
+    let modern = base.join("biglexj/synapse/gallery.json");
+    if legacy.exists() && !modern.exists() {
+        legacy
+    } else {
+        modern
+    }
 }
 
 #[cfg(target_os = "android")]
@@ -59,7 +65,8 @@ fn client(timeout: u64) -> Result<reqwest::Client, String> {
 }
 
 pub fn configured_url() -> Option<String> {
-    std::env::var("AURORA_SYNAPSE_GALLERY_URL")
+    std::env::var("SYNAPSE_GALLERY_URL")
+        .or_else(|_| std::env::var("AURORA_SYNAPSE_GALLERY_URL"))
         .ok()
         .filter(|v| !v.trim().is_empty())
         .or_else(|| {
@@ -76,7 +83,8 @@ fn endpoint() -> Result<reqwest::Url, String> {
 }
 
 fn token() -> Result<String, String> {
-    std::env::var("AURORA_SYNAPSE_GALLERY_KEY")
+    std::env::var("SYNAPSE_GALLERY_KEY")
+        .or_else(|_| std::env::var("AURORA_SYNAPSE_GALLERY_KEY"))
         .ok()
         .filter(|v| !v.is_empty())
         .map(Ok)
@@ -231,6 +239,44 @@ impl Drop for NewFile {
             let _ = std::fs::remove_file(&self.0);
         }
     }
+}
+
+pub async fn fetch_media_bytes(id: &str, max_bytes: usize) -> Result<Vec<u8>, String> {
+    if id.parse::<u64>().ok().filter(|v| *v > 0).is_none() {
+        return Err("media_id debe ser un ID numérico del catálogo".into());
+    }
+    let url = endpoint()?
+        .join(&format!("api/v1/synapse/agents/media/{id}"))
+        .unwrap();
+    let mut response = client(25)?
+        .get(url)
+        .bearer_auth(token()?)
+        .send()
+        .await
+        .map_err(|_| "No se pudo obtener la imagen desde Super Galería")?;
+    if !response.status().is_success() {
+        return Err(format!(
+            "Super Galería devolvió HTTP {}",
+            response.status().as_u16()
+        ));
+    }
+    if let Some(len) = response.content_length() {
+        if len as usize > max_bytes {
+            return Err("La imagen excede el tamaño máximo para vista previa".into());
+        }
+    }
+    let mut buf = Vec::new();
+    while let Some(chunk) = response
+        .chunk()
+        .await
+        .map_err(|_| "Lectura de vista previa interrumpida")?
+    {
+        if buf.len().saturating_add(chunk.len()) > max_bytes {
+            return Err("La imagen excede el tamaño máximo para vista previa".into());
+        }
+        buf.extend_from_slice(&chunk);
+    }
+    Ok(buf)
 }
 
 pub async fn download(id: &str, output: &str) -> Result<Value, String> {

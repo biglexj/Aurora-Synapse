@@ -1,4 +1,4 @@
-// Cliente de agente REAL contra el puente MCP de Aurora Synapse.
+// Cliente de agente REAL contra el puente MCP de Synapse.
 //
 // A diferencia de verify-foundation.mjs (que habla JSON-RPC con su propia
 // sonda), aquí el servidor MCP se registra como cliente nativo de un agente de
@@ -6,12 +6,12 @@
 // herramientas MCP, no como texto.
 //
 // Requisitos:
-//   - binario compilado (cargo build --bin aurora-synapse)
+//   - binario compilado (cargo build --bin synapse)
 //   - CLI `claude` disponible y con credenciales
 //
 // Uso:
 //   bun scripts/mcp/verify-agent-client.mjs
-//   AURORA_SYNAPSE_BIN=<ruta> bun scripts/mcp/verify-agent-client.mjs
+//   SYNAPSE_BIN=<ruta> bun scripts/mcp/verify-agent-client.mjs
 //
 // Solo lectura: la lista de herramientas permitidas no incluye ninguna
 // herramienta que despierte una acción sobre las apps.
@@ -23,9 +23,10 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const binary = process.env.AURORA_SYNAPSE_BIN
-  ? resolve(process.env.AURORA_SYNAPSE_BIN)
-  : resolve(root, 'target/debug/aurora-synapse.exe');
+const binaryOverride = process.env.SYNAPSE_BIN || process.env.AURORA_SYNAPSE_BIN;
+const binary = binaryOverride
+  ? resolve(binaryOverride)
+  : resolve(root, 'target/debug/synapse.exe');
 
 const workspace = mkdtempSync(join(tmpdir(), 'synapse-agente-real-'));
 const configPath = join(workspace, 'mcp.json');
